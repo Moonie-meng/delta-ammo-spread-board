@@ -164,7 +164,7 @@
         <div class="panel-head">
           <div>
             <div class="section-kicker">RANKING</div>
-            <h2 id="leaderboard-title">全天极值价差榜</h2>
+            <h2 id="leaderboard-title">买卖参考价差榜</h2>
           </div>
           <div class="panel-head-meta" id="leaderboard-meta">正在载入…</div>
         </div>
@@ -233,14 +233,14 @@
           <div class="formula-symbol high">A</div>
           <div>
             <h3>周末卖价中位数</h3>
-            <p>取周六、周日 15:00–17:00 报价的中位数，再取各天中位数。跳过调休上班日。</p>
+            <p>每个周末日取 15:00–17:00 的报价中位数作为当天卖价，再取各天卖价的中位数。跳过调休上班日。</p>
           </div>
         </div>
         <div class="formula-card">
           <div class="formula-symbol low">B</div>
           <div>
             <h3>工作日买价中位数</h3>
-            <p>取周一至周五 00:00–00:30 报价的中位数，再取各天中位数。跳过节假日。</p>
+            <p>周一至周五取 00:00–00:30 的报价中位数作为当天买价，再取各天买价的中位数。跳过节假日。</p>
           </div>
         </div>
         <div class="formula-card">
@@ -259,7 +259,7 @@
         </div>
       </div>
       <div class="tax-method-box">
-        时段采样不足时，用日内区间估算。例如最低 100、最高 140，买价取 110，卖价取 130。两端各往内收 25%，降低短暂尖峰对价差的影响。
+        每天只计一个参考价。时段报价不足时，才用全天高低价估算，不计算全天中位数。例如最低 100、最高 140，工作日估买价 110，周末估卖价 130。
       </div>
       <ul class="method-notes">
         <li>默认扣税 13%，假定一次卖出。实际成交价、重挂成本和费率会影响利润。</li>

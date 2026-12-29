@@ -1074,7 +1074,7 @@
         <div class="calc-row"><b>A</b><span>${ranked.weekend_days_used} 个周末卖价的中位数 <strong>${fmtNum(ranked.high_mean)}</strong>${taxOn ? '，扣税 ' + taxPctStr + '% 后到手 ' + fmtNum(sell) : ''}</span></div>
         <div class="calc-row"><b>B</b><span>${ranked.weekday_days_used} 个工作日买价的中位数 <strong>${fmtNum(ranked.low_mean)}</strong></span></div>
         <div class="calc-row"><b>Δ</b><span>每发${taxOn ? '净' : ''}价差 ${fmtNum(sell)} − ${fmtNum(ranked.low_mean)} ≈ <strong>${fmtSigned(net)}</strong>（${fmtPct(100 * net / ranked.low_mean)}）</span></div>
-        <p class="calc-foot">每天先取时段内报价的中位数。采样不足时，买价取最低价加当日价差的 25%，卖价取最高价减当日价差的 25%。再分别取各天卖价和买价的中位数，每天权重相同。</p>
+        <p class="calc-foot">${ranked.measured_days ? '每天只用一个价格，优先取工作日 00:00–00:30 或周末 15:00–17:00 的报价中位数。' : '本期时段采样不足，全部用日线估算。'}${ranked.measured_days < ranked.data_days ? '日线估算用全天价差的 25%，工作日从最低价往上加，周末从最高价往下减。' : ''}买卖两组各取一次跨日期中位数。</p>
       </div>`;
     } else {
       calcBlock = `<div class="calc-box">
