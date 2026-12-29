@@ -101,27 +101,25 @@ function addObservation(matrix, x, low, high, weight) {
   }
 }
 
-function ridge(matrix, penalty) {
+function ridge(matrix, penalty, outputs = 2) {
   const a = matrix.map(row => row.slice());
   const n = a.length;
   for (let i = 1; i < n; i++) a[i][i] += penalty;
   for (let i = 0; i < n; i++) {
     const pivot = a[i][i];
-    for (let j = i; j < n + 2; j++) a[i][j] /= pivot;
+    for (let j = i; j < n + outputs; j++) a[i][j] /= pivot;
     for (let k = 0; k < n; k++) {
       if (k === i) continue;
       const factor = a[k][i];
-      for (let j = i; j < n + 2; j++) a[k][j] -= factor * a[i][j];
+      for (let j = i; j < n + outputs; j++) a[k][j] -= factor * a[i][j];
     }
   }
   return x => {
-    let low = 0;
-    let high = 0;
+    const values = Array(outputs).fill(0);
     for (let i = 0; i < n; i++) {
-      low += x[i] * a[i][n];
-      high += x[i] * a[i][n + 1];
+      for (let j = 0; j < outputs; j++) values[j] += x[i] * a[i][n + j];
     }
-    return [Math.min(low, high), Math.max(low, high)];
+    return outputs === 2 ? values.sort((a, b) => a - b) : values;
   };
 }
 
@@ -276,4 +274,4 @@ function weeklyForecasts(db, dataset, today, calendarDay) {
   return result;
 }
 
-module.exports = { trainPanel, weeklyForecasts };
+module.exports = { trainPanel, weeklyForecasts, ridge };

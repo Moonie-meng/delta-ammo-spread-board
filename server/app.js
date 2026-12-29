@@ -10,6 +10,7 @@ const { importCsvToDb, buildLeaderboardCsv, buildDailyCsv } = require('./csv');
 const { getWeaponsForAmmo, getAmmoWeaponsCatalog } = require('./ammo-weapons');
 const { buildStrategy } = require('./strategy');
 const { createIntraday } = require('./intraday');
+const { createSixHourForecast } = require('./six-hour');
 
 const MAX_CSV_BYTES = 8 * 1024 * 1024;
 
@@ -221,6 +222,7 @@ function createRequestHandler({ db, config, scheduler = null, moligodScheduler =
   const sitePassword = String(config.sitePassword || '').trim();
   const loginAttempts = new Map();
   const intraday = createIntraday(db, moligodScheduler?.client, now);
+  const forecast = createSixHourForecast(db, intraday, now);
   const defaultDataset = site.defaultDataset || 'snapshot';
   const allowedDatasets = Array.isArray(site.enabledDatasets) ? site.enabledDatasets : null;
   const csvImportEnabled = site.enableCsvImport !== false;
@@ -363,7 +365,17 @@ function createRequestHandler({ db, config, scheduler = null, moligodScheduler =
         if (allowedDatasets && !allowedDatasets.includes('moligod')) {
           throw new HttpError(404, 'DATASET_NOT_AVAILABLE', '分时数据源已停用');
         }
-        const data = await intraday(url.searchParams.get('item'), url.searchParams.get('range'));
+        const id = url.searchParams.get('item');
+        const data = await intraday(id, url.searchParams.get('range'));
+        if (url.searchParams.get('forecast') === '6h') {
+          try {
+            const points = await forecast(id, data);
+            data.forecast = points.slice(0, { '24h': 4, '7d': 28, '30d': 120 }[data.range]);
+          } catch (error) {
+            logger.warn?.('[forecast] 小时行情暂不可用', error.code || 'FORECAST_UNAVAILABLE');
+            data.forecast = [];
+          }
+        }
         sendJson(res, 200, data);
         return;
       }

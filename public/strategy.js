@@ -179,24 +179,41 @@ function projectionHtml(row) {
 }
 
 $('#detail').addEventListener('forecastchange', event => {
-  $('#outlook').innerHTML = forecastHtml(event.detail);
+  const box = $('#outlook');
+  const left = box.querySelector('.forecast-scroll')?.scrollLeft || 0;
+  box.innerHTML = forecastHtml(event.detail);
+  const scroller = box.querySelector('.forecast-scroll');
+  if (scroller) scroller.scrollLeft = left;
+});
+
+$('#detail').addEventListener('forecastfocus', event => {
+  const grid = $('#outlook .day-grid');
+  if (!grid) return;
+  const previous = grid.querySelector('.active');
+  const next = event.detail >= 0 ? grid.children[event.detail + 1] : null;
+  if (previous === next) return;
+  previous?.classList.remove('active');
+  if (!next) return;
+  next.classList.add('active');
+  const view = grid.parentElement;
+  const start = next.getBoundingClientRect().left - view.getBoundingClientRect().left;
+  const heading = grid.firstElementChild.offsetWidth;
+  if (start < heading) view.scrollLeft += start - heading - 4;
+  else if (start + next.offsetWidth > view.clientWidth) view.scrollLeft += start + next.offsetWidth - view.clientWidth;
 });
 
 function forecastHtml(points) {
-  if (!points.length) return '<p>历史数据不足，暂时只显示分时价格。</p>';
-  if (points.length === 1) {
-    const day = points[0];
-    return `<div class="next-day"><span>${short(day.date)} 周${'一二三四五六日'[day.weekday]} · ${day.label}</span>
-      <span>预测最低 <b>${num(day.low)}</b></span><span>预测最高 <b>${num(day.high)}</b></span></div>`;
-  }
+  if (!points) return '';
+  if (!points.length) return '<p>完整小时数据不足或暂不可用，暂时只显示历史价格。</p>';
+  const hour = value => String(value % 24).padStart(2, '0');
   const cards = points.map(d => `<div class="${d.holiday ? 'holiday' : d.work ? 'makeup' : d.weekend ? 'rest' : ''}">
     <span>${short(d.date)} 周${'一二三四五六日'[d.weekday]}</span>
-    <small>${d.label}${d.before ? ' · 节前' : d.after ? ' · 节后' : ''}${d.season?.age === 0 ? ' · ' + d.season.name + d.season.kind : ''}</small>
-    <b>${num(d.low)}</b><b>${num(d.high)}</b>
+    <small>${hour(d.hour)}–${hour(d.hour + 6)} 时${d.hour + 6 > 24 ? ' · 跨日' : d.holiday ? ' · 假期' : d.work ? ' · 调休' : ''}</small>
+    <b>${num(d.high)}</b><b class="avg">${num(d.avg)}</b><b>${num(d.low)}</b>
   </div>`).join('');
   return `<section class="outlook">
-    <div class="forecast-scroll">
-      <div class="day-grid"><div><span>北京时间</span><small>日历</small><b>预测最低</b><b>预测最高</b></div>${cards}</div>
+    <div class="forecast-scroll" tabindex="0" aria-label="六小时预测明细，可横向滚动">
+      <div class="day-grid"><div><span>北京时间</span><small>每 6 小时</small><b>最高价</b><b class="avg">均价</b><b>最低价</b></div>${cards}</div>
     </div>
   </section>`;
 }
@@ -256,7 +273,7 @@ function showItem(row) {
     ${calc}
     ${liveHtml(row)}
     ${projectionHtml(row)}`;
-  timeline.forecast = row.forecast?.points || [];
+  timeline.setAttribute('forecast', '6h');
   timeline.setAttribute('item', row.id);
   $('#timeline-slot').replaceWith(timeline);
   if (p) {

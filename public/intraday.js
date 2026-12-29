@@ -18,13 +18,13 @@
     static observedAttributes = ['item'];
 
     updateForecast() {
-      if (!this.forecast) return;
-      const days = horizons[range];
-      this.future = this.forecast.slice(0, days);
-      const count = this.future.length;
-      const title = count === 1 ? '明日预测' : '未来 ' + count + ' 天预测';
-      this.querySelector('.pt-head strong').textContent = count ? '分时价格与' + title : '分时价格';
-      this.dispatchEvent(new CustomEvent('forecastchange', { bubbles: true, detail: this.future }));
+      if (!this.hasAttribute('forecast')) return;
+      const points = this.data?.forecast;
+      this.future = points || [];
+      const length = range === '24h' ? '24 小时' : horizons[range] + ' 天';
+      this.querySelector('.pt-head strong').textContent = points?.length
+        ? '分时价格与未来 ' + length + '预测' : '分时价格';
+      this.dispatchEvent(new CustomEvent('forecastchange', { bubbles: true, detail: points }));
     }
 
     connectedCallback() {
@@ -109,10 +109,9 @@
       this.request = controller;
       const meta = this.querySelector('.pt-meta');
       if (reset) {
-        this.updateForecast();
-        this.querySelector('.pt-avg').hidden = false;
         this.index = null;
         this.data = null;
+        this.updateForecast();
         this.canvas.width = this.canvas.width;
         this.querySelector('time').textContent = '';
         for (const b of this.querySelectorAll('.pt-key b')) b.textContent = '—';
@@ -123,6 +122,7 @@
       }
       try {
         const query = new URLSearchParams({ item: this.getAttribute('item'), range });
+        if (this.hasAttribute('forecast')) query.set('forecast', '6h');
         const response = await fetch('/api/intraday?' + query, {
           cache: 'no-store', signal: AbortSignal.any([controller.signal, AbortSignal.timeout(30000)]),
         });
@@ -130,17 +130,20 @@
         const data = await response.json();
         if (controller.signal.aborted) return;
         if (!response.ok) throw new Error(data.error?.message || '暂时无法获取分时行情');
-        const futureIndex = this.index == null ? -1 : this.index - this.data.points.length;
-        const selectedTime = this.data?.points[this.index]?.ts;
+        const selectedTime = this.index == null ? null
+          : this.data.points[this.index]?.ts ?? this.future?.[this.index - this.data.points.length]?.ts;
         this.data = data;
-        const found = data.points.findIndex(p => p.ts === selectedTime);
-        this.index = futureIndex >= 0 ? data.points.length + futureIndex : found < 0 ? null : found;
+        this.updateForecast();
+        const found = data.points.concat(this.future || []).findIndex(p => p.ts === selectedTime);
+        this.index = found < 0 ? null : found;
         const last = data.points.at(-1);
         const lag = data.serverTime - last.ts;
         const unit = data.minutes === 60 ? '1 小时' : data.minutes + ' 分钟';
         const status = data.offline ? '同步失败，显示缓存' : lag > 2 * data.minutes * 60000 + 300000
           ? '报价延迟' : '每分钟检查更新';
-        meta.textContent = '北京时间 · 每点 ' + unit + ' · 最新 ' + clock(last.ts) + ' · ' + status;
+        meta.textContent = '北京时间 · 每点 ' + unit + ' · 最新 ' + clock(last.ts) + ' · ' + status +
+          (this.future?.length ? ' · 从本小时起每 6 小时预测一组' : this.hasAttribute('forecast') ? ' · 暂无预测' : '') +
+          (this.future?.length === 120 ? ' · 30 天预测尚缺整月验证' : '');
         this.draw();
       } catch (err) {
         if (controller.signal.aborted) return;
@@ -178,21 +181,19 @@
       const left = this.left;
       const right = w - 12;
       const bottom = h - 51;
-      // 共用价格轴，左侧按真实时间间隔，右侧每天一个预测点。
-      const forecastWidth = future.length === 1
-        ? Math.min(230, Math.max(80, (right - left) * 0.23)) : (right - left) * 0.41;
+      // 同一时间跨度各占半幅，历史按原始采样绘制，预测按六小时分组。
+      const forecastWidth = (right - left) / 2;
       const split = future.length ? right - forecastWidth : right;
-      const end = future.length ? split - 8 : split;
+      const end = future.length ? split - 4 : split;
       const x = ts => left + (ts - first) / (last - first || 1) * (end - left);
-      const fx = i => future.length === 1 ? right - 28
-        : split + (i + 0.5) * (right - split) / future.length;
+      const fx = i => split + (i + 0.5) * forecastWidth / future.length;
       this.positions = rows.map(p => x(p.ts)).concat(future.map((_, i) => fx(i)));
       if (future.length) {
         ctx.fillStyle = '#142335';
         ctx.fillRect(split, 12, right - split, bottom - 12);
       }
       canvas.setAttribute('aria-label', future.length
-        ? '左侧实线为分时高低价和均价，右侧虚线为未来 ' + future.length + ' 天每日高低价预测，方向键可切换'
+        ? '左侧实线为历史价格，右侧虚线为未来 ' + horizons[range] + ' 天的高低价与均价预测，每 6 小时一组，方向键可切换'
         : '北京时间分时高低价与均价，方向键查看各时点');
       const y = price => bottom - (bottom - 14) * (price - floor) / (ceiling - floor);
       ctx.fillStyle = '#a9b7c7';
@@ -235,15 +236,18 @@
         for (let tick = 0; tick < ticks; tick++) {
           const i = Math.round(tick * (future.length - 1) / Math.max(1, ticks - 1));
           const p = future[i];
-          const pos = Math.min(right - 17, Math.max(split + 17, fx(i)));
+          const pos = Math.min(right - 17, Math.max(split + 22, fx(i)));
           ctx.fillStyle = p.holiday ? '#ffd193' : '#b6ccea';
-          ctx.fillText(p.date.slice(5), pos, bottom + 15);
-          ctx.fillText(weekday(p.weekday), pos, bottom + 30);
-          const tag = p.holiday ? '假期' : p.work ? '调休' : p.before ? '节前' : p.after ? '节后' : '';
-          if (tag) ctx.fillText(tag, pos, bottom + 45);
+          ctx.fillText(clock(p.ts).slice(6), pos, bottom + 15);
+          ctx.fillText(p.date.slice(5), pos, bottom + 30);
+          ctx.fillText(weekday(p.weekday), pos, bottom + 45);
         }
       }
       const active = all[this.index] || rows.at(-1);
+      if (this.hasAttribute('forecast')) {
+        const index = this.index == null ? -1 : this.index - rows.length;
+        this.dispatchEvent(new CustomEvent('forecastfocus', { bubbles: true, detail: index }));
+      }
       const cursor = this.positions[this.index] ?? end;
       if (this.index != null) {
         ctx.strokeStyle = '#c4cfd9';
@@ -262,8 +266,8 @@
           else ctx.lineTo(x(p.ts), y(p[key]));
         });
         ctx.stroke();
-        if (future.length && key !== 'avg') {
-          ctx.setLineDash([5, 4]);
+        if (future.length) {
+          ctx.setLineDash(forecastWidth / future.length < 5 ? [3, 2] : [5, 4]);
           ctx.beginPath();
           ctx.moveTo(end, y(rows.at(-1)[key]));
           future.forEach((point, i) => ctx.lineTo(fx(i), y(point[key])));
@@ -271,8 +275,9 @@
           ctx.setLineDash([]);
           ctx.fillStyle = color;
           future.forEach((point, i) => {
+            if (forecastWidth / future.length < 4) return;
             ctx.beginPath();
-            ctx.arc(fx(i), y(point[key]), 2.5, 0, Math.PI * 2);
+            ctx.arc(fx(i), y(point[key]), Math.min(2.5, forecastWidth / future.length / 3), 0, Math.PI * 2);
             ctx.fill();
           });
         }
@@ -287,7 +292,7 @@
         this.querySelector('.pt-' + key + ' b').textContent = fmt.format(active[key]);
       }
       this.querySelector('time').textContent = active.date
-        ? active.date.slice(5) + ' ' + weekday(active.weekday) + ' · ' + active.label + '预测'
+        ? clock(active.ts) + '–' + clock(active.ts + 21600000).slice(6) + ' ' + weekday(active.weekday) + ' · ' + active.label + '预测'
         : clock(active.ts) + ' ' + localWeekday(active.ts);
     }
   }
