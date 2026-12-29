@@ -142,7 +142,7 @@
         const status = data.offline ? '同步失败，显示缓存' : lag > 2 * data.minutes * 60000 + 300000
           ? '报价延迟' : '每分钟检查更新';
         meta.textContent = '北京时间 · 每点 ' + unit + ' · 最新 ' + clock(last.ts) + ' · ' + status +
-          (this.future?.length ? ' · 从本小时起每 6 小时预测一组' : this.hasAttribute('forecast') ? ' · 暂无预测' : '') +
+          (this.future?.length ? ' · 每 6 小时预测一组' : this.hasAttribute('forecast') ? ' · 暂无预测' : '') +
           (this.future?.length === 120 ? ' · 30 天预测尚缺整月验证' : '');
         this.draw();
       } catch (err) {

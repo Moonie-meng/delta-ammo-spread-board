@@ -159,8 +159,13 @@ function dailyAnchor(hours, rows, cutoff, daily) {
   };
 }
 
+// Beijing 01:00, 07:00, 13:00 and 19:00. Each point describes the next six hours.
+function forecastSlot(now) {
+  return Math.floor((+now + 7 * HOUR) / STEP) * STEP - 7 * HOUR;
+}
+
 function sixHourForecast(hours, now, dailyModel, count = 120) {
-  const cutoff = Math.floor(+now / HOUR) * HOUR;
+  const cutoff = forecastSlot(now);
   const bars = aggregate(hours, cutoff);
   if (bars.length < 28 || cutoff - bars.at(-1).ts > 2 * STEP) return [];
   const rows = bars.map(bar => ({ ...bar, ...context(bar.ts) }));
@@ -186,7 +191,7 @@ function createSixHourForecast(db, intraday, now) {
   return async (id, history) => {
     const time = now();
     const dataset = getDatasetRow(db, 'moligod');
-    const key = [Math.floor(+time / HOUR), dataset.updated_at].join('/');
+    const key = [forecastSlot(time), dataset.updated_at].join('/');
     const previous = cache.get(id);
     if (previous?.key === key) return previous.points;
     const hours = history.range === '30d' ? history : await intraday(id, '30d');
@@ -197,4 +202,4 @@ function createSixHourForecast(db, intraday, now) {
   };
 }
 
-module.exports = { aggregate, sixHourForecast, createSixHourForecast };
+module.exports = { forecastSlot, aggregate, sixHourForecast, createSixHourForecast };

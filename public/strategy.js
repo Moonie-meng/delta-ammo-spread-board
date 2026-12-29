@@ -14,27 +14,43 @@ let requestId = 0;
 const initialTax = Number(params.get('tax') ?? 13);
 if (initialTax >= 0 && initialTax <= 80) $('#tax').value = initialTax.toFixed(2).replace(/\.00$/, '');
 
-let view = 'all';
-let sorted = [];
+let view = params.get('side') === 'sell' ? 'sell' : 'buy';
 let nextRefresh;
 let clockOffset = 0;
 const signed = value => Number.isFinite(value) ? (value > 0 ? '+' : '') + num(value) : '—';
-const rules = {
-  overall: '买入信号优先，其次是候选和观望。组内综合比较税后收益、波动和历史亏损。',
-  margin: '按现价买，扣税后保守估计能赚多少。负数表示可能亏损。',
-  limitProfit: '按买入上限买，每发预计净赚多少。数值越高越靠前。',
-  stress: '历史模拟中，买贵卖低时每周收益率的中位数。越高越好。',
-  loss: '亏损周数除以有效周数，占比越低越靠前。',
-};
-
 const terms = {
-  limitProfit: ['按上限买净利', '按买入上限进货，按预测卖价卖出，扣税后每发能赚多少。', '例如上限 400、预测卖价 500，扣 13% 税后到手 435，每发净赚 35。'],
-  margin: ['现价保守收益率', '按现价买，按偏低卖价扣税并预留波动损失后，预计能赚或亏多少。', '例如现价 500，保守到手 450，每发亏 50，收益率为 −10%。'],
-  stress: ['买贵卖低收益率', '假设进货比平时贵、出货比平时便宜，取历史各周扣税后收益率的中位数。', '例如三周分别亏 4%、赚 2%、赚 8%，这一列就显示 2%。'],
-  loss: ['亏损周', '前一个数是模拟亏损的周数，后一个数是有完整记录的周数。', '例如 1/6 表示过去 6 个有效周中亏了 1 周，占 16.7%。'],
-  status: ['当前判断', '买价达标表示保守估计仍有至少 5% 收益。小额试买的要求较低，可能亏损。两档都需连续两次报价确认。', '“等降 74”表示现价比上限高 74。卖价达标表示报价达到预测卖价，实际盈亏还要看成本。'],
-  limit: ['买入上限', '试买要求预计税后收益至少 2%，保守估计收益不低于 −5%。两个条件同时满足的最高整数买价就是上限。', '例如预计到手 510、保守到手 456，上限取 500 和 480 中较低的 480。实际亏损可能更大。'],
+  afternoon: ['周末下午预测卖价', '本周六、周日各取 13:00 和 19:00 两个预测均价，四个数等权平均。', '例如周六 500、520，周日 510、530，周末预测卖价就是 515。'],
+  spread: ['价差榜净利率', '与价差榜默认近 30 天的净价差率一致，使用本页税率。', '（周末卖价中位数 × 税后比例 − 工作日买价中位数）÷ 工作日买价中位数。'],
+  entryRate: ['参考买价收益率', '按现价和上限中较低的价格买入，按周末下午预测卖价卖出，扣税后的预计收益率。', '例如现价 400、预测卖价 500，扣税 13% 后净赚 35，收益率为 8.75%。'],
+  margin: ['现价保守收益率', '按现价买入，卖价下调并考虑近期波动后，扣税还能赚多少。', '例如现价 500，保守到手 450，收益率为 −10%。'],
+  limit: ['买入上限', '预计税后收益至少 2%，保守估计不低于 −5% 的最高整数买价。', '价格达标后还要通过风险和连续报价检查。'],
+  loss: ['亏损周', '模拟亏损的周数除以历史有效周数。', '例如 1/6 表示 6 个有效周中亏了 1 周。'],
+  cost: ['参考成本', '取价差榜工作日买价中位数。实际盈亏取决于你的持仓成本。', '点击型号可填写自己的买价。'],
+  sellNet: ['现卖到手价', '按现价卖出一发，扣除交易税后能拿到的金额。', '现卖到手价 = 现价 ×（1 − 税率）。'],
+  sellRate: ['现卖净利率', '按当前价格卖出，扣税后相对参考成本的收益率。', '例如成本 400，现价 500，扣税 13% 后收益率为 8.75%。'],
+  weekendRate: ['周末预测净利率', '按本周末下午预测卖价卖出，扣税后相对参考成本的收益率。', '和现卖净利率采用同一成本和税率，可直接比较。'],
+  status: ['当前判断', '现价买入表示当前报价达标。限价买入只在价格回落到上限以内时考虑。限价卖出需等现价达到周末下午预测卖价。', '推荐数量随行情变化，实际收益可能低于估计。'],
 };
+const columns = {
+  buy: ['limit', 'entryRate', 'margin', 'loss'],
+  sell: ['cost', 'sellNet', 'sellRate', 'weekendRate'],
+};
+const labelFor = key => terms[key][0];
+const side = () => view === 'sell' ? '卖出' : '买入';
+const rankOf = row => view === 'sell' ? row.sellRank : row.rank;
+const recommended = row => !!row.live[view];
+
+function setupTable() {
+  const header = key => `<th><button data-sort="${key}">${labelFor(key)}</button>${terms[key]
+    ? ` <button type="button" class="metric-help" data-help="${key}" aria-controls="metric-help" aria-label="解释${labelFor(key)}" aria-expanded="false">?</button>` : ''}</th>`;
+  const fields = ['afternoon', 'spread', ...columns[view]];
+  $('#sort').replaceChildren(new Option('综合推荐 ↓', 'overall'), ...fields.map(key =>
+    new Option(labelFor(key) + (key === 'loss' ? ' ↑' : ' ↓'), key)));
+  $('#ranks thead').innerHTML = `<tr><th><button data-sort="overall">${side()}排名</button></th>
+    <th>子弹型号</th><th>近期走势</th><th>现价</th>${fields.map(header).join('')}<th>当前判断</th></tr>`;
+  $('#ranks').setAttribute('aria-label', side() + '信号榜');
+  help(null);
+}
 
 function help(key) {
   const box = $('#metric-help');
@@ -46,7 +62,7 @@ function help(key) {
   }
   if (box.hidden) return;
   const [title, explanation, example] = terms[key] || ['怎么看榜单？',
-    '按上限买净利看每发能赚多少，现价保守收益率看现在买是否划算。买贵卖低收益率和亏损周用来比较历史风险。',
+    '两个榜单独立排名。卖出时请在下方输入你的实际成本，核对扣税后还能赚多少。',
     ''];
   $('#metric-title').textContent = title;
   $('#metric-text').textContent = explanation;
@@ -69,12 +85,6 @@ document.addEventListener('keydown', e => {
   if (e.key === 'Escape') help(null);
 });
 
-function valueFor(row, key) {
-  if (key === 'loss') return row.weeks.length ? -row.losses / row.weeks.length : -Infinity;
-  if (key === 'stress') return row.stress ?? -Infinity;
-  return row.live[key] ?? -Infinity;
-}
-
 function sparkline(prices) {
   if (!prices?.length) return '—';
   const low = Math.min(...prices);
@@ -93,59 +103,70 @@ function movement(now, prior) {
   return `<small class="move">${now > prior ? '↑' : '↓'}${num(Math.abs(now - prior))}</small>`;
 }
 
+function valueFor(row, key) {
+  if (key === 'overall') return -rankOf(row);
+  if (key === 'loss') return row.weeks.length ? -row.losses / row.weeks.length : -Infinity;
+  if (key === 'spread') return row.spread?.rate ?? -Infinity;
+  if (key === 'cost') return row.spread?.buy ?? -Infinity;
+  if (key === 'afternoon') return row.projection?.sell ?? -Infinity;
+  return row.live[key] ?? -Infinity;
+}
+
 function judgement(row) {
-  const live = row.live;
-  if (live.active || !live.fresh || !row.projection || !live.qualified) return live.label;
-  if (live.price > live.limit) return '等降 ' + num(live.price - live.limit);
-  return live.label;
+  if (recommended(row)) return row.live.label;
+  if (!row.live.fresh) return row.live.label;
+  if (!row.projection) return '待补数据';
+  return '不推荐';
 }
 
 function tableRow(row) {
   const live = row.live;
   const prior = row.previous;
-  const rank = row.rank;
-  const delta = $('#sort').value === 'overall' && rank ? movement(prior?.rank, rank) : '';
-  return `<tr data-id="${escapeHtml(row.id)}" class="${selected === row.id ? 'selected' : ''}">
+  const rank = rankOf(row);
+  const delta = $('#sort').value === 'overall' ? movement(view === 'sell' ? prior?.sellRank : prior?.rank, rank) : '';
+  const hit = recommended(row);
+  const cell = key => {
+    const value = valueFor(row, key);
+    const percentage = ['entryRate', 'margin', 'spread', 'weekendRate', 'sellRate'].includes(key);
+    const text = key === 'loss' ? (row.weeks.length ? row.losses + '/' + row.weeks.length : '—')
+      : percentage ? pct(value) : num(value);
+    const cls = percentage && Number.isFinite(value) ? (value < 0 ? 'negative' : 'pass') : '';
+    return `<td data-label="${labelFor(key)}" data-key="${key}" class="${cls}">${text}${key === 'limit' ? movement(live.limit, prior?.limit) : ''}</td>`;
+  };
+  return `<tr data-id="${escapeHtml(row.id)}" data-rec="${hit}" class="${selected === row.id ? 'selected' : ''}">
     <td class="place"><b>${rank}</b>${delta}</td>
     <td class="ammo-name"><button type="button" aria-pressed="${selected === row.id}">${escapeHtml(row.name)}</button></td>
     <td class="trend">${sparkline(live.trend)}</td>
     <td data-label="现价">${num(live.price)}${movement(live.price, prior?.price)}</td>
-    <td data-label="买入上限" class="limit">${num(live.limit)}${movement(live.limit, prior?.limit)}</td>
-    <td data-label="预测卖价">${num(row.projection?.sell)}</td>
-    <td data-label="按上限买净利" data-key="limitProfit">${signed(live.limitProfit)}</td>
-    <td data-label="现价保守收益率" data-key="margin" class="${live.margin < 0 ? 'negative' : 'pass'}">${pct(live.margin)}</td>
-    <td data-label="买贵卖低收益率" data-key="stress">${pct(row.stress)}</td>
-    <td data-label="亏损周" data-key="loss">${row.weeks.length ? row.losses + '/' + row.weeks.length : '—'}</td>
-    <td class="judgement"><span class="${live.label === '小额试买' ? 'trial' : live.active ? 'hit' : ''}">${escapeHtml(judgement(row))}</span> ›</td>
+    ${['afternoon', 'spread', ...columns[view]].map(cell).join('')}
+    <td class="judgement"><span class="${hit ? view === 'buy' ? live.limitOnly ? 'trial' : 'hit' : live.waitSell ? 'trial' : 'exit' : ''}">${escapeHtml(judgement(row))}</span> ›</td>
   </tr>`;
 }
 
 function renderList() {
   const key = $('#sort').value;
-  sorted = key === 'overall' ? board.items : [...board.items].sort((a, b) =>
-    valueFor(b, key) - valueFor(a, key) || a.rank - b.rank);
   const query = $('#find').value.toLowerCase().trim();
-  const items = sorted.filter(row => {
-    if (query) return (row.name + ' ' + row.id).toLowerCase().includes(query);
-    if (view === 'rank') return row.live.qualified;
-    if (view === 'signal') return row.live.buy;
-    return true;
-  });
+  const items = board.items.filter(row => (row.name + ' ' + row.id).toLowerCase().includes(query))
+    .sort((a, b) => Number(recommended(b)) - Number(recommended(a))
+      || valueFor(b, key) - valueFor(a, key) || rankOf(a) - rankOf(b));
   for (const tab of document.querySelectorAll('[data-view]')) {
-    tab.setAttribute('aria-pressed', tab.dataset.view === (query ? 'all' : view));
+    tab.setAttribute('aria-pressed', tab.dataset.view === view);
   }
-  for (const header of document.querySelectorAll('th button')) {
+  for (const header of document.querySelectorAll('th [data-sort]')) {
     const direction = key === 'loss' ? 'ascending' : 'descending';
     header.parentElement.setAttribute('aria-sort', header.dataset.sort === key ? direction : 'none');
   }
-  $('#rule').textContent = rules[key];
-  $('#ranks').dataset.order = key;
-  $('#choices').innerHTML = items.map(tableRow).join('');
+  $('#rule').textContent = (view === 'buy' ? '限价买入需等现价降至上限以内。' : '限价卖出需等现价达到周末下午预测卖价。') +
+    (key === 'overall' ? '分界线上方为推荐。' : '分界线上下分别排序，名次保留综合排名。');
+  const count = items.filter(recommended).length;
+  const line = !count ? '以下均不推荐' : count === items.length ? '以上均为推荐' : '以上推荐 · 以下不推荐';
+  const rows = items.map(tableRow);
+  if (items.length) rows.splice(count, 0, `<tr class="boundary"><td colspan="11">${side()}分界线　${line}</td></tr>`);
+  $('#choices').innerHTML = rows.join('');
+  $('#jump-line').hidden = !items.length;
   $('#empty').hidden = items.length > 0;
-  $('#empty').textContent = query ? '没有找到匹配的型号。' : view === 'signal'
-    ? '当前没有确认的买入信号，可在候选中查看等待回落的型号。' : '本轮没有符合条件的型号。可切换到全部型号查看原因。';
-  $('#board-note').textContent = '点击型号查看分时图与买卖价 · ' + (window.innerWidth > 1160 ? '走势取最近最多 30 次连续报价 · ' : '') +
-    (board.previousAt ? '箭头与上一轮相比' : '等待下一轮比较') + ' · 单位为哈夫币 / 发';
+  $('#empty').textContent = '没有找到匹配的型号。';
+  $('#board-note').textContent = '点击型号查看预测和试算盈亏 · 价差榜净利率取默认近 30 天，按相同税率计算 · 单位为哈夫币 / 发';
   return items;
 }
 
@@ -160,6 +181,15 @@ function calculator(row) {
   const keep = 1 - board.tax / 100;
   const projection = row.projection;
   const net = projection.sell * keep - price;
+  if (view === 'sell') {
+    if (!Number.isFinite(row.live.sellNet)) {
+      output.textContent = '等待有效报价 · 周末预测净利 ' + signed(net) + ' / 发';
+      return;
+    }
+    const amount = row.live.sellNet - price;
+    output.innerHTML = `保本卖价 <strong>${num(Math.ceil(price / keep))}</strong> · 现卖净利 <strong>${signed(amount)}</strong> / 发（${pct(amount / price * 100)}） · 周末预测净利 ${signed(net)} / 发（${pct(net / price * 100)}）`;
+    return;
+  }
   const status = price > (row.live?.limit ?? projection.limit) ? '超过上限，等待回落' :
     row.eligible ? '在参考上限内' : '在上限内，仍有风险项';
   output.innerHTML = `<b>${status}</b> · 保本卖价 <strong>${num(Math.ceil(price / keep))}</strong>
@@ -169,13 +199,16 @@ function calculator(row) {
 
 function projectionHtml(row) {
   const p = row.projection;
-  if (!p) return '<p class="decision">历史数据不足，暂不提供参考价。</p>';
+  if (!p) return '<p class="decision">本周末预测暂不完整，请等待数据同步。</p>';
+  const cost = view === 'sell' ? row.spread?.buy : row.live.buy ? row.live.entry : row.live.price;
+  const estimates = p.afternoon?.estimates.map(d =>
+    `${short(d.date)} 周${d.date === p.target[0] ? '六' : '日'}　13 点 ${num(d.at13)} · 19 点 ${num(d.at19)}`).join('　｜　');
   return `
   <div class="calculator">
-    <label>试算买价 <input type="number" id="quote" value="${num(row.live?.price ?? p.buy).replaceAll(',', '')}" min="0.01" step="0.01" required> / 发</label>
+    <label>${view === 'sell' ? '实际成本' : '试算买价'} <input type="number" id="quote" value="${cost ? String(cost) : ''}" min="0.01" step="any" required> / 发</label>
     <output id="result" for="quote"></output>
   </div>
-  <p>${p.target?.map(short).join('、') || '周末'} 参考卖价 <strong>${num(p.sell)}</strong> / 发。</p>`;
+  <p>${estimates || ''}　周末下午预测卖价 <strong>${num(p.sell)}</strong> / 发。</p>`;
 }
 
 $('#detail').addEventListener('forecastchange', event => {
@@ -221,12 +254,12 @@ function forecastHtml(points) {
 function liveHtml(row) {
   const live = row.live;
   if (!live?.fresh) return '<div class="ticker">等待有效报价 · 暂停买卖信号</div>';
-  const sell = live.label === '卖价达标';
+  const sell = view === 'sell';
   return `<div class="ticker">
     <strong>现价 ${num(live.price)}</strong>
-    <b>${escapeHtml(live.label)}</b>
+    <b>${escapeHtml(judgement(row))}</b>
     <span>${live.time.slice(5, 10)} ${live.time.slice(11, 16)} 报价 · 连续 ${live.samples} 个样本 · 分钟波动 ${pct(live.volatility)}</span>
-    ${sell ? '<span>卖价达标指现价达到预测值，实际盈亏取决于持仓成本。</span>' : ''}
+    ${sell ? '<span>按价差榜成本估算，实际盈亏取决于持仓成本。</span>' : ''}
   </div>`;
 }
 
@@ -238,36 +271,37 @@ function showItem(row) {
   const entered = selected === row.id && quote && quote.value !== quote.defaultValue ? quote.value : null;
   const focused = quote && document.activeElement === quote;
   selected = row.id;
-  const query = new URLSearchParams({ tax: board.tax, item: row.id });
+  const query = new URLSearchParams({ tax: board.tax, item: row.id, side: view });
   history.replaceState(null, '', '/strategy?' + query + location.hash);
   $('#spread-tab').href = '/?' + query;
-  for (const tr of document.querySelectorAll('#choices tr')) {
+  for (const tr of document.querySelectorAll('#choices tr[data-id]')) {
     const chosen = tr.dataset.id === selected;
     tr.classList.toggle('selected', chosen);
     tr.querySelector('button').setAttribute('aria-pressed', chosen);
   }
   const p = row.projection;
   const live = row.live;
-  const reasons = row.reasons.length ? row.reasons.join('，') : live.label;
-  const why = live.qualified
-    ? `${escapeHtml(live.label)} · 现在买入，预计税后收益 ${pct(live.expected)}，保守情形 ${pct(live.margin)}。`
-    : escapeHtml(live.label) + (reasons === live.label ? '' : ' · ' + escapeHtml(reasons)) + '。';
-  const warning = row.trialOnly && live.qualified ? `历史最差周亏损 ${pct(-row.worst)}，仅限小额试买。` : '';
-  const cost = live.label !== '卖价达标' && live.price > live.limit
-    ? `现价还需降 ${num(live.price - live.limit)} 才到买入上限。` : '';
-  const calc = live.conservativeNet === undefined ? '' : `
-    <div class="math">
-      <div>买入上限<b>${num(live.limit)}</b><small>${row.trialOnly ? '仅限试买' : '稳健买价 ≤ ' + num(live.strict)}</small></div>
-      <div>现价保守收益率<b>${pct(live.margin)}</b><small>保守净利 / 发 ${signed(live.conservativeNet - live.price)}</small></div>
-      <div>按上限买净利<b>${signed(live.limitProfit)}</b><small>按预计卖价扣税后，每发</small></div>
-      <div>保守到手价<b>${num(live.conservativeNet)}</b><small>已扣税并考虑价格波动</small></div>
-    </div>`;
+  const sell = view === 'sell';
+  const cost = !sell && Number.isFinite(live.limit) && live.price > live.limit ? `还需降 ${num(live.price - live.limit)} 才到上限。` : '';
+  const why = !p ? '等待本周末四个预测点' : !live.fresh || live.samples < 3 || live.label === '跳价待确认'
+    ? live.label : recommended(row) ? sell
+      ? `${live.waitSell ? `等现价达到 ${num(Math.ceil(p.sell))} 再卖。` : ''}按参考成本 ${num(row.spread.buy)} 估算，现卖税后收益 ${pct(live.sellRate)}，周末预计 ${pct(live.weekendRate)}。`
+      : `参考买价 ${num(live.entry)}，预计税后收益 ${pct(live.entryRate)}，保守情形 ${pct(live.downside)}。`
+    : live.sell ? '当前更适合卖出' : live.buy ? '当前更适合买入' : sell ? live.sellReason : live.buyReason;
+  const summary = sell ? [
+    ['现卖到手价', num(live.sellNet)], ['参考成本', num(row.spread?.buy)],
+    ['现卖净利率', pct(live.sellRate)], ['周末下午预测卖价', num(p?.sell)],
+  ] : [
+    ['买入上限', num(live.limit)], ['现买预期收益率', pct(live.expected)],
+    ['现价保守收益率', pct(live.margin)], ['周末下午预测卖价', num(p?.sell)],
+  ];
+  const calc = `<div class="math">${summary.map(([label, value]) => `<div>${label}<b>${value}</b></div>`).join('')}</div>`;
   const timeline = detail.querySelector('price-timeline') || document.createElement('price-timeline');
   detail.innerHTML = `
     <div class="detail-top">
-      <h2>综合第 ${row.rank} 名　${escapeHtml(row.name)}</h2>
+      <h2>${side()}第 ${rankOf(row)} 名　${escapeHtml(row.name)}</h2>
     </div>
-    <p class="decision">${why} <strong>${warning}${cost}</strong></p>
+    <p class="decision"><strong>${escapeHtml(judgement(row))}</strong> · ${escapeHtml(why || '')} ${cost}　价差榜净利率 ${pct(row.spread?.rate)}</p>
     <div id="timeline-slot"></div>
     <div id="outlook"></div>
     ${calc}
@@ -307,11 +341,13 @@ function tick() {
 function monitor() {
   const { market, items } = board;
   const fresh = items.filter(row => row.live.fresh);
-  const ranked = items.filter(row => row.rank);
-  const signals = items.filter(row => row.live.active);
+  const buys = items.filter(row => row.live.buy);
+  const sells = items.filter(row => row.live.sell);
+  const readySells = sells.filter(row => !row.live.waitSell).length;
+  const immediate = buys.filter(row => !row.live.limitOnly).length;
   const compared = fresh.filter(row => row.previous?.price != null);
   const changed = compared.filter(row => row.previous.price !== row.live.price);
-  const moved = ranked.filter(row => row.previous?.rank && row.rank !== row.previous.rank);
+  const moved = items.filter(row => row.previous && rankOf(row.previous) !== rankOf(row));
   const latest = fresh.map(row => row.live.time).sort().at(-1);
   const running = market.enabled && !market.failure && fresh.length > 0;
   $('#run-state').textContent = !market.enabled ? '采集已关闭' : market.running || !market.lastAttempt
@@ -321,16 +357,16 @@ function monitor() {
   $('#last-poll').textContent = market.lastAttempt
     ? `第 ${market.attempts} 轮 · ${clockText(market.lastAttempt)} 检查 · ${board.asOf.slice(11, 19)} 计算`
     : '等待首轮采集';
-  $('#rank-count').textContent = items.filter(row => row.live.qualified).length;
-  $('#all-count').textContent = items.length;
+  $('#buy-count').textContent = buys.length + '/' + items.length;
+  $('#sell-count').textContent = sells.length + '/' + items.length;
   const daily = market.dailyMinutes % 60 ? market.dailyMinutes + ' 分钟' : market.dailyMinutes / 60 + ' 小时';
   $('#schedule').textContent = '最新完整日线 ' + (board.cutoff || '待同步') + '　·　每 ' + daily + ' 检查日线，每分钟检查现价';
   const progress = compared.length
     ? `较上轮 <b>${changed.length}</b> 款变价 · 综合榜 <b>${moved.length}</b> 款换位` : '等待连续两轮有效报价';
-  const buys = signals.filter(row => row.live.buy).length;
-  const trials = signals.filter(row => row.live.label === '小额试买').length;
-  const phase = '买价达标 ' + (buys - trials) + ' 款 · 小额试买 ' + trials + ' 款 · 卖价达标 ' + (signals.length - buys) + ' 款';
-  $('#signal-count').textContent = buys;
+  const done = items.filter(row => row.projection?.afternoon).length;
+  const phase = !done ? '正在准备周末预测' : view === 'buy'
+    ? `现价买入 ${immediate} 款 · 限价买入 ${buys.length - immediate} 款`
+    : `现价卖出 ${readySells} 款 · 限价卖出 ${sells.length - readySells} 款`;
   $('#activity').innerHTML = `<span>有效报价 <b>${fresh.length} / ${items.length}</b></span>
     <span>最新报价 <b>${latest?.slice(11, 19) || '—'}</b></span><span>${progress}</span><strong>${phase}</strong>`;
   tick();
@@ -384,7 +420,7 @@ async function refresh() {
 }
 
 $('#choices').addEventListener('click', event => {
-  const tr = event.target.closest('tr');
+  const tr = event.target.closest('tr[data-id]');
   if (!tr) return;
   showItem(board.items.find(row => row.id === tr.dataset.id));
   $('#detail').scrollIntoView({ block: 'nearest' });
@@ -392,8 +428,12 @@ $('#choices').addEventListener('click', event => {
 $('#tabs').addEventListener('click', event => {
   const tab = event.target.closest('[data-view]');
   if (!tab) return;
+  if (view === tab.dataset.view) return;
   view = tab.dataset.view;
-  $('#find').value = '';
+  selected = null;
+  setupTable();
+  $('.board-scroll').scrollTop = 0;
+  if (board) monitor();
   render();
 });
 $('#ranks thead').addEventListener('click', event => {
@@ -404,11 +444,17 @@ $('#ranks thead').addEventListener('click', event => {
   $('#sort').value = header.dataset.sort;
   render();
 });
+$('#jump-line').addEventListener('click', () => {
+  const box = $('.board-scroll');
+  const line = $('.boundary');
+  if (line) box.scrollTop += line.getBoundingClientRect().top - box.getBoundingClientRect().top - box.clientHeight / 2;
+});
 $('#find').addEventListener('input', render);
 $('#sort').addEventListener('change', render);
 $('#tax').addEventListener('change', refresh);
 document.addEventListener('visibilitychange', () => {
   if (!document.hidden) refresh();
 });
+setupTable();
 setInterval(tick, 1000);
 refresh();

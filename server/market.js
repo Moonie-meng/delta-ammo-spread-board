@@ -5,6 +5,8 @@ const { beijingIso, beijingDate } = require('./time');
 const { weekdayOf } = require('./dates');
 const { buildStrategy } = require('./strategy');
 const { completedWindows, buyDay } = require('./trading-days');
+const { forecastSlot } = require('./six-hour');
+const { createProfiles } = require('./afternoon');
 const { normalizeTax } = require('./leaderboard');
 
 const MINUTE = 60000;
@@ -62,6 +64,9 @@ function createMarket({ db, config, client, logger, now = () => new Date() }) {
   let previous = new Map();
   const current = new Map();
   let cache;
+  const profiles = client?.fetchHistory ? createProfiles(client, config.moligod.requestGapMs || 400, now, () => {
+    cache = null;
+  }) : null;
   let windowDay;
   let windows;
   const enabled = Boolean(config.moligod.enabled && config.moligod.quotesEnabled &&
@@ -78,7 +83,7 @@ function createMarket({ db, config, client, logger, now = () => new Date() }) {
     const percent = normalizeTax(tax);
     const today = beijingDate(time);
     const updated = db.prepare("SELECT updated_at FROM datasets WHERE key='moligod'").get()?.updated_at;
-    const key = [revision, updated, today].join('/');
+    const key = [revision, updated, today, forecastSlot(time)].join('/');
     if (percent === 13 && cache?.key === key && time.getTime() < cache.expires) {
       return { ...cache.data, market: status() };
     }
@@ -87,6 +92,7 @@ function createMarket({ db, config, client, logger, now = () => new Date() }) {
       windowDay = today;
     }
     const snapshot = marketState(db, time, windows);
+    if (profiles) snapshot.profiles = profiles.data;
     const data = buildStrategy(db, percent, time, snapshot);
     // 只比较同一税率下相邻两轮的结果。限制自定义税率快照占用。
     const prior = previous.get(percent);
@@ -96,7 +102,7 @@ function createMarket({ db, config, client, logger, now = () => new Date() }) {
     }
     if (revision && (percent === 13 || current.has(percent) || current.size < 12)) {
       const rows = new Map(data.items.map(row => [row.id, {
-        price: row.live.price, limit: row.live.limit, rank: row.rank, time: row.live.time,
+        price: row.live.price, limit: row.live.limit, rank: row.rank, sellRank: row.sellRank, time: row.live.time,
       }]));
       current.set(percent, { time: data.asOf, rows });
     }
@@ -122,6 +128,7 @@ function createMarket({ db, config, client, logger, now = () => new Date() }) {
       if (stopped) return;
       const time = now();
       received = recordQuotes(db, list, time);
+      profiles?.refresh(list);
       failure = false;
       if (received) lastSuccess = time.toISOString();
       // Re-read yesterday's window when a quote arrives just after midnight.
@@ -163,8 +170,14 @@ function createMarket({ db, config, client, logger, now = () => new Date() }) {
     stopped = true;
     nextAt = null;
     clearTimeout(timer);
+    profiles?.stop();
   }
-  return { start, stop, status, board };
+  function forecast(id) {
+    const profile = profiles?.data.get(id);
+    if (profile?.slot !== forecastSlot(now())) return null;
+    return profile.curve?.length ? profile.curve : null;
+  }
+  return { start, stop, status, board, forecast };
 }
 
 module.exports = { createMarket, phaseAt, recordQuotes, completedWindows, marketState };

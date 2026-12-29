@@ -369,7 +369,7 @@ function createRequestHandler({ db, config, scheduler = null, moligodScheduler =
         const data = await intraday(id, url.searchParams.get('range'));
         if (url.searchParams.get('forecast') === '6h') {
           try {
-            const points = await forecast(id, data);
+            const points = market?.forecast?.(id) || await forecast(id, data);
             data.forecast = points.slice(0, { '24h': 4, '7d': 28, '30d': 120 }[data.range]);
           } catch (error) {
             logger.warn?.('[forecast] 小时行情暂不可用', error.code || 'FORECAST_UNAVAILABLE');

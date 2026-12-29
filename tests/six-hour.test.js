@@ -50,7 +50,7 @@ test('小时样本不足或断更不生成虚构曲线', () => {
   assert.deepEqual(sixHourForecast(prices(), time + 24 * hour), []);
 });
 
-test('同款整点内复用模型，30 天图复用现有小时数据', async () => {
+test('同一六小时时段内复用模型，30 天图复用现有小时数据', async () => {
   const db = openDatabase(':memory:');
   let now = new Date(time);
   let calls = 0;
@@ -62,9 +62,9 @@ test('同款整点内复用模型，30 天图复用现有小时数据', async ()
     assert.equal(first.length, 120);
     assert.equal(await forecast('a', { range:'24h' }), first);
     assert.equal(calls, 0);
-    now = new Date(time + hour);
+    now = new Date(time + 6 * hour);
     const second = await forecast('a', { range:'24h' });
     assert.equal(calls, 1);
-    assert.equal(second[0].ts, time + hour);
+    assert.equal(second[0].ts, time + 6 * hour);
   } finally { db.close(); }
 });

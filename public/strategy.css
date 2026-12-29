@@ -133,7 +133,7 @@ price-timeline canvas { display: block; width: 100%; height: clamp(225px,24vw,32
 #find { width: 200px; }
 .guide { padding: 0 20px 13px; color: var(--ink-3); font-size: 13px; }
 .guide a { white-space: nowrap; }
-#open-help, #metric-help button {
+#open-help, #jump-line, #metric-help button {
   border: 0;
   background: transparent;
   color: #a34310;
@@ -180,7 +180,16 @@ price-timeline canvas { display: block; width: 100%; height: clamp(225px,24vw,32
 #ranks th:nth-child(2), #ranks .ammo-name { text-align: left; }
 #ranks th:first-child, #ranks .place { text-align: center; }
 #ranks th:last-child, #ranks td:last-child { padding-right: 20px; }
-#ranks tbody tr { cursor: pointer; }
+#ranks tbody tr[data-id] { cursor: pointer; }
+#ranks tr.boundary { display: table-row; }
+#ranks tr.boundary td { padding: 9px 8px; border-block: 1px solid #bba995; background: #f4ede3; text-align: center; color: #79481c; font-weight: 700; font-size: 12px; }
+#ranks tr.boundary td::before, #ranks tr.boundary td::after { content: ""; display: inline-block; width: 8%; height: 1px; margin: 0 12px 4px; background: #af976f; }
+#ranks tr[data-rec=true]:not(.selected):not(:hover) { background: #f5fbf7; }
+#ranks .spread-rate { font-weight: 700; }
+#tabs [data-view=sell][aria-pressed=true], .judgement span.exit { color: white; background: #98451e; }
+#jump-line { margin-left: auto; }
+#ranks th [data-sort] { white-space: nowrap; }
+#ranks .boundary { scroll-margin-top: 58px; }
 #ranks tbody tr:hover { background: #fcf5e9; }
 #ranks tr.selected { background: #e9f6f1; }
 #ranks tr.selected .place { box-shadow: inset 4px 0 var(--low); }
@@ -211,7 +220,10 @@ price-timeline canvas { display: block; width: 100%; height: clamp(225px,24vw,32
   .strategy .header-inner { align-items: flex-start; flex-direction: column; }
   .monitor { width: 100%; }
   #activity strong { margin-left: 0; }
-  #ranks, #choices { display: block; }
+  #ranks, #choices, #ranks tr.boundary { display: block; }
+  #ranks tr.boundary { padding: 0; }
+  #ranks tr.boundary td { display: block; }
+  #jump-line { margin-left: 0; }
   #ranks thead { display: none; }
   #ranks tr { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); border-top: 1px solid var(--border); padding: 10px; gap: 8px 4px; }
   #ranks td, #ranks td:last-child { display: block; padding: 3px; border: 0; text-align: left; font-size: 12px; }

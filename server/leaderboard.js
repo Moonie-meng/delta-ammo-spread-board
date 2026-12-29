@@ -333,7 +333,7 @@ function buildFacets(items) {
   };
 }
 
-function buildLeaderboard(db, params = {}, { now = new Date() } = {}) {
+function buildLeaderboard(db, params = {}, { now = new Date(), windows } = {}) {
   const datasetKey = params.dataset || 'snapshot';
   const dataset = getDatasetRow(db, datasetKey);
   const period = resolvePeriod(dataset, params, { now });
@@ -345,7 +345,7 @@ function buildLeaderboard(db, params = {}, { now = new Date() } = {}) {
   const prices = loadPrices(db, dataset, period.start, period.end);
   const input = { items, prices, start: period.start, end: period.end };
   const result = dataset.mode === 'moligod'
-    ? typicalSpreads({ ...input, windows: completedWindows(db, beijingDate(now)) })
+    ? typicalSpreads({ ...input, windows: windows ?? completedWindows(db, beijingDate(now)) })
     : computeRanking(input);
 
   // 卖方交易税估算：税后到手 A_net = A × (1 - t)，买方成本 B 不变

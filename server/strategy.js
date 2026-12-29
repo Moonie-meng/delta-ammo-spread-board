@@ -2,8 +2,9 @@
 
 const { addDays, diffDays, eachDate, weekdayOf } = require('./dates');
 const { beijingIso } = require('./time');
-const { getDatasetRow, loadItems, loadPrices, normalizeTax } = require('./leaderboard');
+const { getDatasetRow, loadItems, loadPrices, normalizeTax, buildLeaderboard } = require('./leaderboard');
 const { isValidPrice } = require('./ranking');
+const { nextAfternoons, predictAfternoon } = require('./afternoon');
 const { weeklyForecasts } = require('./forecast');
 
 const { makeup, holidays, calendarDay, calendarKnown, buyDay, quantile } = require('./trading-days');
@@ -103,7 +104,7 @@ function forecast(weeks, days, losses) {
   return { buy, sell, cautious, level, relative, levelWeight };
 }
 
-function analyze(prices, today, retention, trade, windows = new Map(), currentBuy = null, model = null) {
+function analyze(prices, today, retention, trade, windows = new Map(), currentBuy = null, model = null, afternoon = null) {
   const days = [];
   for (const [date, { high, low }] of prices) {
     if (date >= today || !isValidPrice(high) || !isValidPrice(low) || high < low) continue;
@@ -158,9 +159,19 @@ function analyze(prices, today, retention, trade, windows = new Map(), currentBu
   if (stress < -3) reasons.push('买贵卖低时典型周亏损超过 3%');
   if (flags.some(date => diffDays(date, today) <= 7)) reasons.push('近 7 天有异常波动');
   if (error > 15) reasons.push('历史预测误差超过 15%');
-  if (stale || !trade || weeks.length < 4) return result;
+  if (stale || !trade || weeks.length < (afternoon ? 3 : 4)) return result;
   const projection = forecast(weeks, days, modelLoss);
-  if (model) {
+  if (afternoon) {
+    const prediction = predictAfternoon(afternoon.dates, model, afternoon.profile, afternoon.now);
+    if (!prediction) {
+      reasons.push('本周末 13 点、19 点预测尚不完整');
+      return result;
+    }
+    projection.afternoon = prediction;
+    projection.sell = prediction.sell;
+    projection.cautious = prediction.cautious;
+    projection.target = prediction.target;
+  } else if (model) {
     const weekend = model.points.filter(d => d.date === trade.saturday || d.date === trade.sunday);
     projection.target = [trade.saturday, trade.sunday];
     projection.weekly = projection.sell;
@@ -234,6 +245,7 @@ function signal(row, quotes, now, retention) {
   info.net = p.sell * retention - last.price;
   if (jump) return { ...info, label: '跳价待确认' };
   if (info.samples < 3) return { ...info, label: '等待连续报价' };
+  if (p.afternoon) return { ...info, label: '观望' };
   info.qualified = row.eligible;
   const confirmed = quotes.slice(-2);
   if (confirmed.every(q => q.price >= p.sell)) {
@@ -259,9 +271,90 @@ function composite(row) {
     + 0.1 * Math.min(0, clip(row.worst)) - 8 * lossRate - 0.15 * clip(row.error) - 0.5 * (live.volatility ?? 0);
 }
 
-function rankRecommendations(items) {
-  for (const row of items) row.score = composite(row);
-  const tier = row => row.live?.buy ? 2 : row.live?.qualified ? 1 : 0;
+// Absolute return requirements plus a distribution-aware cutoff. A weak market may
+// have no qualifying rows. There is no target count or truncation.
+function scoreSignals(row, profile, retention, quotes) {
+  const { live, projection: p, spread } = row;
+  live.buy = live.sell = live.active = false;
+  if (!live.fresh || !p?.afternoon || !Number.isFinite(live.margin)) return;
+  const price = live.price;
+  const clip = x => Math.max(-30, Math.min(30, x || 0));
+  const percentile = profile?.prices.length
+    ? 100 * profile.prices.filter(v => v <= price).length / profile.prices.length : null;
+  const net = price * retention;
+  const rate = spread?.buy ? 100 * (net / spread.buy - 1) : null;
+  const weekendRate = spread?.buy ? 100 * (p.sell * retention / spread.buy - 1) : null;
+  const premium = (price / p.sell - 1) * 100;
+  const typical = (price / p.afternoon.historical - 1) * 100;
+  const entry = Math.min(price, live.limit);
+  const entryRate = entry > 0 ? (p.sell * retention / entry - 1) * 100 : null;
+  const distance = entry > 0 ? (price / entry - 1) * 100 : Infinity;
+  const reached = profile?.prices.filter(v => v <= live.limit).length / profile?.prices.length || 0;
+  const downside = entry > 0 ? (live.conservativeNet / entry - 1) * 100 : -100;
+  const lossRate = row.losses / row.weeks.length;
+  const risk = 0.10 * clip(row.error) + 0.35 * live.volatility + 0.4 * Math.min(4, row.flags.length);
+  row.score = 0.55 * clip(entryRate) + 0.20 * clip(downside) - 0.28 * clip(distance) +
+    0.12 * clip(spread?.rate) + 0.08 * clip(row.stress) + 0.05 * clip(row.q25)
+    - 2 * lossRate - risk - (row.forecast.validated ? 0 : 1.5);
+  row.sellScore = 0.4 * clip(rate) + 0.25 * clip(premium) + 0.2 * clip(typical)
+    + 0.15 * clip((percentile ?? 50) - 50) - 0.3 * risk;
+  Object.assign(live, { sellNet: net, sellRate: rate, weekendRate, premium, percentile, entry, entryRate, reached, downside });
+  if (live.samples < 3 || live.label === '跳价待确认') return;
+  const confirmed = quotes.slice(-2);
+  const cheap = confirmed.every(q => q.price <= live.limit);
+  const rich = confirmed.every(q => q.price * retention > spread?.buy);
+  const reliable = row.weeks.length >= 4 && row.forecast.checks >= 28 && row.error <= 20 && row.flags.length < 4;
+  row.eligible = reliable;
+  live.limitOnly = price > live.limit;
+  const lowHits = profile.hours.filter(h => h.low <= live.limit).length / profile.hours.length;
+  const reachable = live.limitOnly && distance <= 8 && (reached >= 0.10 || lowHits >= 0.15) &&
+    confirmed.every(q => q.price <= live.limit * 1.08);
+  live.buyReady = reliable && entry > 0 && (cheap || reachable);
+  live.buyReason = !reliable ? '历史样本不足、误差偏大或异常波动较多'
+    : !cheap && !reachable ? price <= live.limit ? '等待第二次报价确认' : '现价离买入上限较远或历史触及次数较少' : '风险调整后收益不足';
+  // Holding an existing position: bank a positive return at an unusually good quote,
+  // or lock in a price that already meets the afternoon forecast.
+  live.waitSell = price < p.sell;
+  const atTarget = confirmed.every(q => q.price >= p.sell);
+  const nearTarget = live.waitSell && confirmed.every(q => q.price >= 0.85 * p.sell)
+    && (percentile >= 65 || typical >= -5);
+  live.sellReady = rich && price > live.limit && (atTarget || nearTarget);
+  live.sellReason = !spread ? '缺少参考成本' : !rich ? rate > 0 ? '等待第二次报价确认' : '扣税后未超过参考成本'
+    : cheap ? '现价仍在买入区间' : !live.waitSell && !atTarget ? '等待第二次报价确认' : '当前卖出优势不足';
+  live.strictBuy = !row.trialOnly && confirmed.every(q => q.price <= live.strict);
+  live.label = '观望';
+}
+
+function applyThresholds(items) {
+  function cutoff(field, floor, anchor) {
+    const scores = items.map(r => r[field]).filter(Number.isFinite);
+    if (scores.length < 10) return anchor;
+    // A soft cross-sectional reference complements fixed risk/return floors.
+    return Math.max(floor, 0.55 * quantile(scores, 0.78) + 0.45 * anchor);
+  }
+  const buy = cutoff('score', -5, -5);
+  const sell = cutoff('sellScore', 0, 2);
+  for (const row of items) {
+    const l = row.live;
+    l.sell = !!l.sellReady && row.sellScore >= sell;
+    l.buy = !l.sell && !!l.buyReady && row.score >= buy;
+    l.active = l.buy || l.sell;
+    l.qualified = l.buy;
+    if (l.buy) l.label = l.limitOnly ? '限价买入' : '现价买入';
+    if (l.sell) l.label = l.waitSell ? '限价卖出' : '现价卖出';
+    if (l.buy) delete l.buyReason;
+    if (l.sell) delete l.sellReason;
+  }
+  return { buy, sell };
+}
+
+function rankRecommendations(items, directional = false) {
+  if (!directional) for (const row of items) row.score = composite(row);
+  [...items].sort((a, b) => Number(!!b.live?.sell) - Number(!!a.live?.sell)
+    || (a.live?.sell && b.live?.sell ? Number(!!a.live.waitSell) - Number(!!b.live.waitSell) : 0)
+    || (b.sellScore ?? -Infinity) - (a.sellScore ?? -Infinity)
+    || a.id.localeCompare(b.id)).forEach((row, index) => { row.sellRank = index + 1; });
+  const tier = row => row.live?.buy ? (row.live.limitOnly ? 2 : 3) : row.live?.qualified ? 1 : 0;
   items.sort((a, b) => tier(b) - tier(a)
     || (b.score ?? -Infinity) - (a.score ?? -Infinity)
     || (b.live?.margin ?? -Infinity) - (a.live?.margin ?? -Infinity)
@@ -275,7 +368,11 @@ function buildStrategy(db, tax, now, market) {
   const percent = normalizeTax(tax);
   const dataset = getDatasetRow(db, 'moligod');
   const today = beijingIso(now).slice(0, 10);
-  const trade = nextTrade(now);
+  const dates = nextAfternoons(now);
+  const directional = !!market?.profiles;
+  const trade = directional ? { dates } : nextTrade(now);
+  const spreads = buildLeaderboard(db, { dataset: 'moligod', tax: percent }, { now, windows: market?.windows });
+  const byId = new Map(spreads.items.map(r => [r.id, { rate: r.net_rate, buy: r.low_mean, sell: r.high_mean }]));
   const forecasts = weeklyForecasts(db, dataset, today, calendarDay);
   const start = addDays(today, -56);
   const prices = loadPrices(db, dataset, start, addDays(today, -1));
@@ -286,7 +383,11 @@ function buildStrategy(db, tax, now, market) {
     const currentBuy = latest && now - latest.ts <= 300000
       ? latest.price : null;
     const model = forecasts.get(id) || { points: [], checks: 0 };
-    const row = analyze(prices.get(id) || [], today, retention, trade, market?.windows.get(id), currentBuy, model);
+    const history = market?.profiles?.get(id);
+    const profile = history && now - history.checked <= 24 * 3600000 ? history : null;
+    const row = analyze(prices.get(id) || [], today, retention, trade, market?.windows.get(id), currentBuy, model,
+      directional ? { dates, profile, now } : null);
+    row.spread = byId.get(id) || null;
     // Keep the weekly diagnostics intact. Only send chart fields for the longer leads.
     const points = model.points.filter(d => d.date > today).map((point, index) => {
       if (index < 7) return point;
@@ -296,11 +397,13 @@ function buildStrategy(db, tax, now, market) {
     });
     row.forecast = { ...model, points };
     if (market) row.live = signal(row, quotes, now, retention);
+    if (directional) scoreSignals(row, profile, retention, quotes);
     return { id, name, ...row };
   });
-  rankRecommendations(items);
-  return { today, trade, tax: percent, cutoff: dataset.cutoff_date, updated: dataset.updated_at,
+  const thresholds = directional ? applyThresholds(items) : null;
+  rankRecommendations(items, directional);
+  return { today, trade, thresholds, spreadPeriod: spreads.period, tax: percent, cutoff: dataset.cutoff_date, updated: dataset.updated_at,
     asOf: beijingIso(now), items };
 }
 
-module.exports = { buildStrategy, analyze, nextTrade, buyDay, quantile, signal, rankRecommendations, calendarDay };
+module.exports = { buildStrategy, analyze, nextTrade, buyDay, quantile, signal, scoreSignals, applyThresholds, rankRecommendations, calendarDay };
