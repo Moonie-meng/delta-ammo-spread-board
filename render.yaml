@@ -6,7 +6,7 @@ services:
     runtime: node
     plan: free
     region: singapore
-    buildCommand: echo "No build step: zero-dependency Node.js app"
+    buildCommand: npm run build --if-present
     startCommand: npm start
     healthCheckPath: /api/health
     autoDeploy: true
