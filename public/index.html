@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <meta name="theme-color" content="#101c25">
-  <meta name="description" content="三角洲行动子弹价差榜：基于自动更新的每日最高/最低日线，按周一至周五最低价均值与周末最高价均值计算价差，默认估算 13% 交易税，支持搜索、时间区间、交互曲线与 CSV 导出。">
+  <meta name="description" content="三角洲行动子弹价差榜：基于自动更新的每日最高/最低日线，按工作日买价与周末卖价的中位数计算价差，默认估算 13% 交易税，支持搜索、时间区间、交互曲线与 CSV 导出。">
   <title>三角洲行动 · 子弹价差榜</title>
   <link rel="icon" href="/favicon.svg" type="image/svg+xml">
   <link rel="stylesheet" href="/styles.css">
@@ -105,7 +105,7 @@
         </div>
         <div class="segmented sort-seg" id="sort-seg" role="group" aria-label="排序方式">
           <button type="button" data-sort="rate">价差率 <span class="sort-arrow">↓</span></button>
-          <button type="button" data-sort="diff">每发均价差 <span class="sort-arrow">↓</span></button>
+          <button type="button" data-sort="diff">每发价差 <span class="sort-arrow">↓</span></button>
         </div>
         <div class="tax-control" id="tax-control" title="卖方交易税估算：上架保证金约 3% + 成交手续费约 10%，默认合计 13%；可在 0~80% 之间修改">
           <label class="tax-check" for="tax-enabled">
@@ -155,7 +155,7 @@
     <!-- 口径提示 -->
     <div class="notice-strip" role="note">
       <span class="notice-mark" aria-hidden="true">!</span>
-      <p id="notice-text">按星期几分组，每个自然日只取一个价格；周一至周五一律按星期判断，不考虑节假日调休。<strong>默认按 13% 综合交易税估算税后到手。</strong></p>
+      <p id="notice-text">买卖价分别取中位数，优先使用时段报价。<strong>默认按 13% 综合交易税估算税后到手。</strong></p>
     </div>
 
     <!-- 排行榜 + 曲线 -->
@@ -232,22 +232,22 @@
         <div class="formula-card">
           <div class="formula-symbol high">A</div>
           <div>
-            <h3>周末高价均值</h3>
-            <p>统计期内所有周六、周日的<strong>每日最高价</strong>之和 ÷ 实际有效周末天数（满窗口时即区间内周末天数）</p>
+            <h3>周末卖价中位数</h3>
+            <p>取周六、周日 15:00–17:00 报价的中位数，再取各天中位数。跳过调休上班日。</p>
           </div>
         </div>
         <div class="formula-card">
           <div class="formula-symbol low">B</div>
           <div>
-            <h3>工作日低价均值</h3>
-            <p>统计期内所有周一至周五的<strong>每日最低价</strong>之和 ÷ 实际有效工作日天数（满窗口时即区间内工作日天数）</p>
+            <h3>工作日买价中位数</h3>
+            <p>取周一至周五 00:00–00:30 报价的中位数，再取各天中位数。跳过节假日。</p>
           </div>
         </div>
         <div class="formula-card">
           <div class="formula-symbol diff">Δ</div>
           <div>
-            <h3>每发均价差</h3>
-            <p><strong>A − B</strong>，单位为哈夫币 / 发；默认按价差率排序，可切换为按此列排序</p>
+            <h3>每发价差</h3>
+            <p><strong>A − B</strong>，单位为哈夫币 / 发。扣税后按 A × (1 − 税率) − B 计算</p>
           </div>
         </div>
         <div class="formula-card">
@@ -259,14 +259,11 @@
         </div>
       </div>
       <div class="tax-method-box">
-        <strong>交易税怎么算（默认扣 13%）：</strong>卖方在交易行上架先扣约 3% 保证金（卖不掉也不退），成交再扣约 10% 手续费，合计约 13%。所以周末标价为 A 时，<strong>每发税后到手 A′ = A × (1 − 13%) = A × 0.87</strong>；买入成本 B 不另扣税。<strong>每发净价差 = A′ − B</strong>，<strong>净价差率 = (A′ − B) ÷ B × 100%</strong>。当毛价差率低于约 14.94%（13% ÷ 87%）时，一次卖出即不够本。此估算假设挂单一次售出且价格未偏离系统参考价；流拍重挂的保证金损耗、惩罚费率以及挂高价未成交的回落风险都未计入，也未逐周配对买卖日期。游戏内实际上架页「预期收入」与扣点可能有差异，可在上方修改扣税率或关闭扣税查看原毛价差。
+        时段采样不足时，用日内区间估算。例如最低 100、最高 140，买价取 110，卖价取 130。两端各往内收 25%，降低短暂尖峰对价差的影响。
       </div>
       <ul class="method-notes">
-        <li><strong>不是挑极值：</strong>严格按星期几分组，每个自然日只取一个价格；不把价格排序后挑最高的 8 天与最低的 22 天。</li>
-        <li><strong>动态分母：</strong>不同 30 天窗口的周末天数可能为 8、9 或 10 天，分母按有效日期动态计算；不考虑节假日调休。</li>
-        <li><strong>交易税口径：</strong>页面默认开启「扣交易税 13%」，按净价差率排名；原周末高价 A、工作日低价 B、原毛价差率仍保留在数据与 CSV 对照列中。也可随时取消勾选回到未扣税毛价差口径。</li>
-        <li><strong>不足窗口也收录：</strong>不足 30 天但周末组与工作日组各有至少 1 天有效价格即入榜，特殊标注「仅 N/窗口 天数据」；A、B 分母分别为实际有效周末高价天数与有效工作日低价天数。仅完全无记录、缺整组无法计算 A/B 或 B = 0 才列入「未纳入排名」。缺失、空白、0、负数均视为无效，绝不补 0。</li>
-        <li><strong>日线口径与自动更新：</strong>每日最高价 / 最低价直接来自上游按天聚合结果（非本站定时采样极值），只收录已完结的自然日，默认取最近 30 个完整自然日（截止北京时间昨日）。服务端按计划后台自动同步（默认每 6 小时一次），页面每 30 秒检查一次是否有新数据，有新日线会自动刷新榜单。</li>
+        <li>默认扣税 13%，假定一次卖出。实际成交价、重挂成本和费率会影响利润。</li>
+        <li>买卖两组各至少有一天有效价格才入榜。缺失日不补零，样本过少时中位数也可能受异常报价影响。</li>
       </ul>
     </section>
   </main>

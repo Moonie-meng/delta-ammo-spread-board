@@ -2,8 +2,52 @@
 
 const { eachDate, weekdayOf, weekdayName, isWeekend, countPeriod } = require('./dates');
 
+const { quantile, tradeSide, referencePrice } = require('./trading-days');
+
 /**
- * 核心排名算法（纯函数，原始精度，不四舍五入）
+ * MOLIGOD 价差榜按买卖时段分别取中位数。保留 low_mean / high_mean 接口字段，
+ * 使已有扣税、筛选、排序及导出逻辑继续使用同一组买卖参考价。
+ */
+function typicalSpreads({ items, prices, start, end, windows }) {
+  const dates = eachDate(start, end);
+  const sides = dates.map(tradeSide);
+  const weekdays = sides.filter(s => s === 'buy').length;
+  const weekend_days = sides.filter(s => s === 'sell').length;
+  const ranked = [], missing = [];
+  for (const item of items) {
+    const daily = prices.get(item.id);
+    const samples = windows.get(item.id);
+    const buy = [], sell = [];
+    let measured = 0;
+    for (const date of dates) {
+      const day = daily?.get(date);
+      const point = referencePrice(date, day?.high, day?.low, samples?.get(date));
+      if (point.reference === null) continue;
+      (point.side === 'buy' ? buy : sell).push(point.reference);
+      if (point.measured) measured++;
+    }
+    const total = weekdays + weekend_days;
+    const used = buy.length + sell.length;
+    if (!buy.length || !sell.length) {
+      const reason = !buy.length && !sell.length ? '缺少有效买卖参考价'
+        : !buy.length ? '缺少非假期工作日买价' : '缺少非调休周末卖价';
+      missing.push({ ...item, reason, reason_code: 'MISSING_REFERENCE', missing_days: total - used });
+      continue;
+    }
+    const cost = quantile(buy);
+    const proceeds = quantile(sell);
+    ranked.push({ ...item, low_mean: cost, high_mean: proceeds,
+      diff: proceeds - cost, rate: (proceeds - cost) / cost * 100,
+      weekdays, weekend_days, weekday_days_used: buy.length, weekend_days_used: sell.length,
+      data_days: used, total_days: total, measured_days: measured, missing_days: total - used,
+      partial: used < total });
+  }
+  missing.sort(nameCompare);
+  return { ranked, missing };
+}
+
+/**
+ * 历史快照和旧数据源排名算法（纯函数，原始精度，不四舍五入）
  *
  * 统计区间内每个自然日只取一条记录：
  *   A = 周六、周日每日最高价之和 ÷ 实际有效周末天数
@@ -290,6 +334,7 @@ function buildSeries({ itemId, prices, start, end }) {
 
 module.exports = {
   computeRanking,
+  typicalSpreads,
   buildSeries,
   compareRanked,
   isValidPrice,

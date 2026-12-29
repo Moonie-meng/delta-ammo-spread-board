@@ -43,24 +43,17 @@ price-timeline canvas { display: block; width: 100%; height: clamp(225px,24vw,32
 @media (max-width: 590px) {
   price-timeline { padding: 12px 8px; }
   .pt-head div { width: 100%; }
+  .pt-meta { text-wrap: balance; }
   .pt-head button { flex: 1; padding: 7px 1px; font-size: 12px; white-space: nowrap; }
   .pt-key { gap: 4px; font-size: 12px; justify-content: space-around; }
   .pt-key time { width: 100%; text-align: center; }
   .pt-key b { display: block; text-align: center; font-size: 14px; }
 }
-.outlook { margin: 18px 0; border-top: 1px solid var(--border); }
-.trend-context { display: grid; grid-template-columns: repeat(4,minmax(0,1fr)); gap: 12px; margin-top: 12px; }
-.trend-context div { display: grid; gap: 4px; padding: 12px; background: var(--card-2); border-radius: 9px; font-size: 13px; }
-.trend-context b { font-size: 17px; }
-.trend-context small { color: var(--ink-3); font-size: 12px; }
-@media (max-width: 850px) {
-  .trend-context { grid-template-columns: repeat(2,minmax(0,1fr)); gap: 6px; }
-  .trend-context b { font-size: 14px; }
-}
-.outlook .detail-top h3 { margin: 16px 0 4px; font-size: 18px; }
+.outlook { margin: 10px 0 18px; }
+.judgement span.trial { color: #844300; background: #ffe2aa; font-weight: 700; }
 .forecast-scroll { overflow-x: auto; }
-.outlook svg { display: block; width: 100%; min-width: 740px; font: 12px var(--font-mono); fill: var(--ink-3); }
 .day-grid { display: grid; grid-template-columns: repeat(8,minmax(0,1fr)); gap: 4px; min-width: 740px; }
+.day-grid div:first-child { position: sticky; left: 0; background: #f3eee4; }
 .day-grid div { display: grid; gap: 4px; padding: 10px 4px; text-align: center; border-radius: 8px; background: var(--card-2); font-size: 13px; }
 .day-grid small { color: var(--ink-3); }
 .day-grid b { color: #047762; font-variant-numeric: tabular-nums; }
@@ -174,8 +167,7 @@ price-timeline canvas { display: block; width: 100%; height: clamp(225px,24vw,32
   background: #086958;
   border-color: #086958;
 }
-#method summary, #forecast-extra summary { cursor: pointer; color: #a34310; font-weight: 700; }
-#forecast-extra { margin-bottom: 12px; font-size: 13px; }
+#method summary { cursor: pointer; color: #a34310; font-weight: 700; }
 #glossary dt { font-weight: 700; margin-top: 14px; }
 #glossary dd { margin: 4px 0 0; color: var(--ink-3); line-height: 1.7; }
 .board-scroll { overflow: auto; max-height: 465px; }
@@ -198,15 +190,13 @@ price-timeline canvas { display: block; width: 100%; height: clamp(225px,24vw,32
 .move { font-size: 11px; margin-left: 4px; color: #586a70; }
 .judgement span { padding: 4px 7px; border-radius: 6px; background: #f5eddc; color: #88440c; font-size: 12px; }
 .judgement span.hit { background: #06695b; color: white; }
-#ranks [aria-sort=descending] button::after { content: ' ↓'; }
-#ranks [aria-sort=ascending] button::after { content: ' ↑'; }
+#ranks [aria-sort=descending] button[data-sort]::after { content: ' ↓'; }
+#ranks [aria-sort=ascending] button[data-sort]::after { content: ' ↑'; }
 #ranks [aria-sort=descending], #ranks [aria-sort=ascending] { color: #b44713; }
 #ranks[data-order=margin] [data-key=margin], #ranks[data-order=limitProfit] [data-key=limitProfit],
 #ranks[data-order=stress] [data-key=stress], #ranks[data-order=loss] [data-key=loss] { font-weight: 800; background-color: #d6a15612; }
 .board-note, #empty { color: #576561; font-size: 12px; padding: 10px 20px; }
 #detail { margin-top: 16px; scroll-margin: 16px; }
-#history { border-top: 1px solid var(--border); margin-top: 15px; padding-top: 15px; }
-#history summary { cursor: pointer; color: #a34310; font-weight: 700; }
 .math { display: grid; grid-template-columns: repeat(4,1fr); background: var(--ink-2); color: white; border-radius: 12px; }
 .math div { padding: 16px 18px; font-size: 13px; }
 .math b { display: block; margin: 5px 0; color: #90ecd4; font: bold 23px var(--font-mono); }
@@ -267,30 +257,11 @@ price-timeline canvas { display: block; width: 100%; height: clamp(225px,24vw,32
 #detail p, #method p { color: var(--ink-3); line-height: 1.8; margin: 9px 0; }
 #detail p { font-size: 13px; }
 #detail .decision { margin-bottom: 18px; font-size: 14px; }
-.scenarios { display: grid; grid-template-columns: repeat(3, 1fr); background: var(--card-2); border: 1px solid var(--border); border-radius: 12px; }
-.scenarios div { display: grid; gap: 4px; padding: 16px; font-size: 13px; }
 .calculator { margin: 12px 0; padding: 14px; background: #eef6f2; border-radius: 10px; line-height: 1.8; font-size: 13px; }
 #quote { width: 110px; margin: 0 4px; }
 #result { display: block; margin-top: 8px; }
 .strategy h3 { margin: 24px 0 10px; font-size: 16px; }
-.scenarios b { font-size: 18px; }
-#detail table { border-collapse: collapse; width: 100%; text-align: right; font-size: 13px; font-variant-numeric: tabular-nums; }
-#detail td, #detail th { border-bottom: 1px solid var(--border); padding: 8px 4px; }
-#detail th { background: var(--card-2); font-size: 12px; color: var(--ink-3); }
-#detail th:first-child, #detail td:first-child { text-align: left; }
-.bar-title { text-align: center; }
-.bar { position: relative; width: 27%; background: linear-gradient(var(--border-strong),var(--border-strong)) center/1px 100% no-repeat; }
-.bar i { position: absolute; top: 34%; height: 32%; border-radius: 2px; background: var(--low); }
-.bar .loss { background: var(--high); }
-#detail .flags { border-top: 1px solid var(--border); padding-top: 12px; margin-bottom: 0; }
 #method { margin: 18px 0 32px; }
-@media (max-width: 980px) {
-  .bar, .bar-title { display: none; }
-}
 @media (max-width: 799px) {
   .watch-tools, #detail, #method { padding: 14px; }
-  .scenarios div { padding: 10px; font-size: 12px; }
-  .scenarios b { font-size: 15px; }
-  #detail td, #detail th { font-size: 11.5px; padding: 7px 2px; }
-  #detail table { overflow-wrap: anywhere; }
 }

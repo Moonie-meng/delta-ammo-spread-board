@@ -2,8 +2,9 @@
 
 const { withTransaction } = require('./db');
 const { beijingIso, beijingDate } = require('./time');
-const { addDays, weekdayOf } = require('./dates');
-const { buildStrategy, buyDay, quantile } = require('./strategy');
+const { weekdayOf } = require('./dates');
+const { buildStrategy } = require('./strategy');
+const { completedWindows, buyDay } = require('./trading-days');
 const { normalizeTax } = require('./leaderboard');
 
 const MINUTE = 60000;
@@ -34,37 +35,6 @@ function recordQuotes(db, items, now) {
     db.prepare('DELETE FROM market_quotes WHERE ts < ?').run(now - 57 * 86400000);
     return count;
   });
-}
-
-// Each minute contributes once, even if a provider refreshes multiple times within it.
-function completedWindows(db, today) {
-  const result = new Map();
-  const rows = db.prepare(`SELECT item_id, window_date, ts, price FROM market_quotes
-    WHERE window_date >= ? AND window_date < ? ORDER BY window_date, ts`)
-    .iterate(addDays(today, -56), today);
-  for (const row of rows) {
-    if (!result.has(row.item_id)) result.set(row.item_id, new Map());
-    const windows = result.get(row.item_id);
-    if (!windows.has(row.window_date)) windows.set(row.window_date, new Map());
-    windows.get(row.window_date).set(Math.floor(row.ts / MINUTE), row.price);
-  }
-  for (const windows of result.values()) {
-    for (const [date, minutes] of windows) {
-      const duration = buyDay(date) ? 30 : 120;
-      const times = [...minutes.keys()];
-      if (minutes.size < duration / 3 || times.at(-1) - times[0] < duration * 2 / 3) {
-        windows.delete(date);
-        continue;
-      }
-      const prices = [...minutes.values()];
-      windows.set(date, {
-        median: quantile(prices),
-        stress: quantile(prices, buyDay(date) ? 0.75 : 0.25),
-        samples: minutes.size,
-      });
-    }
-  }
-  return result;
 }
 
 function marketState(db, now, windows) {

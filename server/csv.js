@@ -512,20 +512,27 @@ function buildLeaderboardCsv(data) {
         '口径', '弹药等级', '统计开始', '统计结束', '工作日天数', '周末天数', '数据性质',
         '有效数据天数', '数据备注',
       ];
+  const typical = data.dataset.mode === 'moligod';
+  if (typical) {
+    header[3] = '工作日买价中位数(B)';
+    header[4] = taxEnabled ? `周末税后到手中位数(扣税${taxPercent}%)` : '周末卖价中位数(A)';
+    if (taxEnabled) header[14] = '周末卖价中位数(A)';
+    else header[5] = '每发价差(A-B)';
+  }
   const nature = datasetNatureLabel(data.dataset);
   const windowDays = Number(data.period && data.period.days) || 0;
   const rows = data.items.map((item) => {
     const usedDays = item.data_days !== undefined && item.data_days !== null
       ? item.data_days
       : windowDays;
-    const dayNote = item.partial ? `仅 ${usedDays}/${windowDays} 天数据` : '满窗口数据';
+    const dayNote = typical ? `有效 ${usedDays}/${item.total_days} 天，其中时段采样 ${item.measured_days} 天` : item.partial ? `仅 ${usedDays}/${windowDays} 天数据` : '满窗口数据';
     const commonTail = [
       item.caliber ? safeTextCell(item.caliber) : '',
       item.ammo_grade === null || item.ammo_grade === undefined ? '' : item.ammo_grade,
       data.period.start,
       data.period.end,
-      data.period.weekdays,
-      data.period.weekend_days,
+      item.weekdays ?? data.period.weekdays,
+      item.weekend_days ?? data.period.weekend_days,
       nature,
     ];
     if (taxEnabled) {
@@ -585,7 +592,7 @@ function buildDailyCsv(dailyRows, sampled = false) {
     r.high,
     r.low,
     r.is_weekend ? '是' : '否',
-    r.participates === 'high' ? '最高价' : r.participates === 'low' ? '最低价' : '',
+    'reference' in r ? (r.reference ?? '') : r.participates === 'high' ? '最高价' : r.participates === 'low' ? '最低价' : '',
     r.caliber ? safeTextCell(r.caliber) : '',
     r.ammo_grade === null || r.ammo_grade === undefined ? '' : r.ammo_grade,
   ]);

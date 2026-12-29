@@ -214,7 +214,7 @@
       state.strategy = new Map(board.items.map(row => [row.id, row]));
       const current = state.strategy.get(state.selectedId);
       if (state.series && state.data?.tax?.percent === tax && (!prev ||
-        prev.rank !== current?.rank || prev.flags.join() !== current?.flags.join())) renderChart();
+        prev.rank !== current?.rank || prev.live.label !== current?.live.label || prev.flags.join() !== current?.flags.join())) renderChart();
     } catch {
       if (key === lastStrategyKey) lastStrategyKey = '';
     }
@@ -411,7 +411,7 @@
     if (seg) {
       const opts = state.taxEnabled
         ? [['net_rate', '净价差率'], ['net_diff', '每发净价差']]
-        : [['rate', '价差率'], ['diff', '每发均价差']];
+        : [['rate', '价差率'], ['diff', '每发价差']];
       seg.innerHTML = opts.map(([key, label]) => {
         const active = state.sort === key;
         return `<button type="button" data-sort="${key}" class="${active ? 'active' : ''}" aria-pressed="${active}">${label} <span class="sort-arrow">↓</span></button>`;
@@ -482,9 +482,9 @@
     if (noticeP) {
       if (d.tax && d.tax.enabled) {
         const lossCount = Math.max(0, d.summary.ranked_total - d.summary.profitable_total);
-        noticeP.innerHTML = `已按 <strong>${esc(fmtTaxNumber(d.tax.percent))}% 综合扣交易税</strong>估算卖方到手（税后到手 A′ = A × ${esc(String(d.tax.retention))}，约 3% 上架保证金 + 10% 成交手续费，假设一次挂单售出）：当前 ${d.summary.ranked_total} 款入榜中 <strong>${d.summary.profitable_total} 款每发净价差 &gt; 0</strong>${lossCount ? `、<strong>${lossCount} 款税后倒亏</strong>` : '、无倒亏型号'}。未计入流拍重挂的保证金损耗、偏离参考价惩罚费率与实际成交价回落，也未逐周配对买卖日期。`;
+        noticeP.innerHTML = `买卖价分别取有效日期的中位数，优先使用时段报价。扣税 ${esc(fmtTaxNumber(d.tax.percent))}% 后，${d.summary.ranked_total} 款中 <strong>${d.summary.profitable_total} 款净价差为正</strong>，${lossCount} 款未盈利。历史价差不保证成交。`;
       } else {
-        noticeP.innerHTML = '按星期几分组，每个自然日只取一个价格；周一至周五一律按星期判断，不考虑节假日调休。<strong>当前为未扣交易税的毛价差口径：价差率未扣手续费/保证金，也未逐周配对买卖日期，不代表可实现收益。</strong>';
+        noticeP.textContent = '按买卖参考价的中位数计算毛价差，未扣交易税。跳过假期工作日和调休上班的周末。';
       }
     }
 
@@ -507,7 +507,7 @@
     if (ds.mode !== 'snapshot' && ovDs && ovDs.stats && ovDs.stats.min_date && ovDs.stats.max_date) {
       const span = diffDays(ovDs.stats.min_date, ovDs.stats.max_date) + 1;
       if (span < p.days) {
-        return `<strong>所选区间没有可排名的型号</strong><span>当前数据仅覆盖 ${esc(ovDs.stats.min_date)} ~ ${esc(ovDs.stats.max_date)}（${span} 天），少于所选区间的 ${p.days} 天；这些型号均无法同时凑齐有效的周末高价与工作日低价。</span><button class="btn btn-dark btn-sm" id="btn-use-data-range" data-start="${escAttr(ovDs.stats.min_date)}" data-end="${escAttr(ovDs.stats.max_date)}" type="button">使用数据实际区间（${span} 天）</button>`;
+        return `<strong>所选区间没有可排名的型号</strong><span>当前数据仅覆盖 ${esc(ovDs.stats.min_date)} ~ ${esc(ovDs.stats.max_date)}（${span} 天），少于所选区间的 ${p.days} 天；这些型号均无法同时凑齐有效的周末卖价与工作日买价。</span><button class="btn btn-dark btn-sm" id="btn-use-data-range" data-start="${escAttr(ovDs.stats.min_date)}" data-end="${escAttr(ovDs.stats.max_date)}" type="button">使用数据实际区间（${span} 天）</button>`;
       }
     }
     return `<strong>所选区间没有可排名的型号</strong><span>已排名 0 款。请检查统计区间是否覆盖数据日期，具体原因见下方「未纳入排名」。</span><button class="btn btn-outline btn-sm" id="btn-reset-range" type="button">恢复近 30 天</button>`;
@@ -519,7 +519,7 @@
       ? item.data_days
       : (Number(item.weekend_days_used) || 0) + (Number(item.weekday_days_used) || 0);
     const total = item.total_days || state.data?.period?.days || 0;
-    const tip = `不足 ${total} 天窗口：实际 ${used} 天参与计算（有效周末高价 ${item.weekend_days_used}/${item.weekend_days} 天、有效工作日低价 ${item.weekday_days_used}/${item.weekdays} 天），A、B 按各自有效天数取均值，缺失日不补 0`;
+    const tip = `不足 ${total} 天窗口：实际 ${used} 天参与计算（有效周末卖价 ${item.weekend_days_used}/${item.weekend_days} 天、有效工作日买价 ${item.weekday_days_used}/${item.weekdays} 天），A、B 分别取中位数，缺失日不补 0`;
     return `<span class="partial-badge" title="${escAttr(tip)}">仅 ${used}/${total} 天数据</span>`;
   }
 
@@ -538,7 +538,7 @@
     const taxPctStr = taxOn ? fmtTaxNumber(d.tax.percent) : '0';
     const retentionStr = taxOn ? fmtTaxNumber(d.tax.retention) : '1';
     const highHeader = taxOn
-      ? (labels.sampled ? '周末<br>税后采样均值' : '周末<br>税后到手均值')
+      ? (labels.sampled ? '周末<br>税后采样均值' : '周末<br>税后中位数')
       : meanHeaderLabel(labels.high_mean);
     const thead = $('#rank-thead');
     thead.innerHTML = `<tr>
@@ -546,8 +546,8 @@
       <th class="col-name" scope="col">子弹型号</th>
       <th class="col-low" scope="col"><span class="th-main">${meanHeaderLabel(labels.low_mean)}</span><span class="th-sub">${taxOn ? 'B · 买入成本' : 'B · 工作日'}</span></th>
       <th class="col-high" scope="col"><span class="th-main">${highHeader}</span><span class="th-sub">${taxOn ? `A×${retentionStr} · 扣${taxPctStr}%` : 'A · 周末'}</span></th>
-      <th class="col-diff" scope="col"><span class="th-main">${taxOn ? '每发净价差' : '每发均价差'}</span><span class="th-sub">${taxOn ? 'A′ − B' : 'A − B'}</span></th>
-      <th class="col-rate" scope="col"><span class="th-main">${taxOn ? '净价差率' : '价差率'}</span><span class="th-sub">${d.sort === (taxOn ? 'net_rate' : 'rate') ? '按此排序 ↓' : '按均价差排'}</span></th>
+      <th class="col-diff" scope="col"><span class="th-main">${taxOn ? '每发净价差' : '每发价差'}</span><span class="th-sub">${taxOn ? 'A′ − B' : 'A − B'}</span></th>
+      <th class="col-rate" scope="col"><span class="th-main">${taxOn ? '净价差率' : '价差率'}</span><span class="th-sub">${d.sort === (taxOn ? 'net_rate' : 'rate') ? '按此排序 ↓' : '按价差排'}</span></th>
     </tr>`;
 
     const items = d.items;
@@ -582,7 +582,7 @@
           ? (item.net_profitable ? `<small class="cell-sub">毛 ${fmtPct(item.rate)}</small>` : `<small class="cell-sub loss">倒亏 · 毛${fmtPct(item.rate)}</small>`)
           : '';
         const rowTip = taxOn
-          ? `${item.name}｜已扣 ${taxPctStr}% 交易税；原周末高价 A=${fmtNum(item.high_mean)}、原毛价差率=${fmtPct(item.rate)}`
+          ? `${item.name}｜已扣 ${taxPctStr}% 交易税；原周末卖价 A=${fmtNum(item.high_mean)}、原毛价差率=${fmtPct(item.rate)}`
           : `${item.name}｜未扣交易税（毛价差口径）`;
         return `<tr data-id="${escAttr(item.id)}" tabindex="0" role="button" aria-selected="${active}" class="${active ? 'active' : ''}" title="${escAttr(rowTip)}">
           <td class="col-rank"><span class="${rankCls}">${item.rank}</span></td>
@@ -598,13 +598,13 @@
     const sum = d.summary;
     const sortDesc = taxOn
       ? (d.sort === 'net_diff' ? '按每发净价差降序' : '按净价差率降序')
-      : (d.sort === 'rate' ? '按价差率降序' : '按每发均价差降序');
+      : (d.sort === 'rate' ? '按价差率降序' : '按每发价差降序');
     const taxTag = taxOn ? `（扣税 ${taxPctStr}%）` : '（未扣税）';
     $('#leaderboard-meta').innerHTML = `${sum.filtered ? `筛选显示 <strong>${sum.ranked_count}</strong> / ${sum.ranked_total} 款` : `共 <strong>${sum.ranked_total}</strong> 款入榜`}${sum.partial_total ? `（含 ${sum.partial_total} 款不足窗口）` : ''} · ${sortDesc}${taxTag} · 单位：哈夫币/发`;
     const notice = $('#partial-notice');
     if (notice) {
       notice.hidden = !(sum.partial_total > 0);
-      notice.innerHTML = `<strong>已收录不足 ${d.period.days} 天的型号（共 ${sum.partial_total} 款${sum.filtered && sum.partial_count !== sum.partial_total ? `，当前筛选显示 ${sum.partial_count} 款` : ''}）</strong>：以橙色标签标明实际参与天数；A、B 分母分别取实际有效周末高价天数与工作日低价天数，缺失日期不补 0，仍正常参与排名与价差率排序。`;
+      notice.innerHTML = `<strong>已收录不足 ${d.period.days} 天的型号（共 ${sum.partial_total} 款${sum.filtered && sum.partial_count !== sum.partial_total ? `，当前筛选显示 ${sum.partial_count} 款` : ''}）</strong>：以橙色标签标明实际参与天数；买卖价分别取中位数，缺失日期不补 0，仍正常参与排名与价差率排序。`;
     }
     $('#table-footnote').innerHTML = `<span>显示 ${sum.ranked_count} / ${sum.ranked_total} 款入榜${sum.filtered ? '（已筛选）' : ''}${taxOn ? ` · 其中每发净价差 &gt; 0 的 <strong>${sum.profitable_count}</strong> 款` : ''}${sum.partial_total ? ` · ${sum.partial_total} 款不足窗口已标注` : ''} · 点击查看适用枪械与曲线</span><span class="foot-right">原始精度计算 · 页面保留两位小数</span>`;
   }
@@ -840,12 +840,12 @@
         parts.push(`<line class="unusual-day" x1="${p.x}" x2="${p.x}" y1="${PLOT.top}" y2="${PLOT.top + PLOT.height}" stroke="#94519b" stroke-width="1.8" stroke-dasharray="5 4"/>`);
       }
       if (p.yHigh !== null) {
-        const isSolid = p.is_weekend;
+        const isSolid = p.reference != null;
         const target = isSolid ? solid : hollow;
         target.push(`<circle class="dot-${isSolid ? 'solid' : 'hollow'} high" cx="${p.x.toFixed(2)}" cy="${p.yHigh.toFixed(2)}" r="${(isSolid ? rSolid : rHollow).toFixed(2)}"/>`);
       }
       if (p.yLow !== null) {
-        const isSolid = !p.is_weekend;
+        const isSolid = p.reference != null;
         const target = isSolid ? solid : hollow;
         target.push(`<circle class="dot-${isSolid ? 'solid' : 'hollow'} low" cx="${p.x.toFixed(2)}" cy="${p.yLow.toFixed(2)}" r="${(isSolid ? rSolid : rHollow).toFixed(2)}"/>`);
       }
@@ -864,24 +864,15 @@
 
   function buildTooltipHtml(p, labels) {
     const weekend = p.is_weekend;
-    const highUse = weekend && p.high !== null;
-    const lowUse = !weekend && p.low !== null;
     const highName = labels.high === '每日最高价' ? '当日最高价' : `当日${labels.high}`;
     const lowName = labels.low === '每日最低价' ? '当日最低价' : `当日${labels.low}`;
     const head = `<div class="tt-head"><span class="tt-date">${esc(p.date)}</span><span class="tt-weekday">${esc(p.weekday)} · ${weekend ? '周末' : '工作日'}${p.is_incomplete_day ? '<span class="tt-warn">未完结</span>' : ''}</span></div>`;
-    if (p.high === null && p.low === null) {
-      return `${head}<div class="tt-foot">当日无有效记录（缺失日期不补 0）</div>`;
-    }
-    const highTag = p.high === null ? '<span class="tt-tag">缺失</span>' : highUse ? '<span class="tt-tag use-high">计入 A</span>' : '<span class="tt-tag">不参与</span>';
-    const lowTag = p.low === null ? '<span class="tt-tag">缺失</span>' : lowUse ? '<span class="tt-tag use-low">计入 B</span>' : '<span class="tt-tag">不参与</span>';
-    const highDotCls = highUse ? 'solid' : 'hollow';
-    const lowDotCls = lowUse ? 'solid' : 'hollow';
-    const foot = weekend
-      ? `周末取${highName}计入 A${labels.sampled ? '（采样口径）' : ''}`
-      : `工作日取${lowName}计入 B${labels.sampled ? '（采样口径）' : ''}`;
+    const foot = !p.side ? '假期工作日或周末调休，不参与计算'
+      : p.reference == null ? '当日缺少有效数据'
+        : `${p.side === 'sell' ? '卖价' : '买价'}参考 ${fmtNum(p.reference)} · ${p.measured ? '时段报价中位数' : '日内区间估算'}`;
     return `${head}
-      <div class="tt-row"><span class="tt-label"><i class="tt-dot ${highDotCls} high"></i>${esc(highName)}</span><span class="tt-val">${fmtRawPrice(p.high)}</span>${highTag}</div>
-      <div class="tt-row"><span class="tt-label"><i class="tt-dot ${lowDotCls} low"></i>${esc(lowName)}</span><span class="tt-val">${fmtRawPrice(p.low)}</span>${lowTag}</div>
+      <div class="tt-row"><span class="tt-label"><i class="tt-dot solid high"></i>${esc(highName)}</span><span class="tt-val">${fmtRawPrice(p.high)}</span></div>
+      <div class="tt-row"><span class="tt-label"><i class="tt-dot solid low"></i>${esc(lowName)}</span><span class="tt-val">${fmtRawPrice(p.low)}</span></div>
       <div class="tt-foot">${p.unusual ? '异常波动日 · ' : ''}${esc(foot)}</div>`;
   }
 
@@ -999,17 +990,17 @@
             <div class="kpi primary"><span class="kpi-label">净价差率</span><span class="kpi-value ${ranked.net_rate < 0 ? 'down' : 'up'}">${fmtPct(ranked.net_rate)}</span><span class="kpi-sub">毛 ${fmtPct(ranked.rate)} · 扣税${taxPctStr}%</span></div>
             <div class="kpi"><span class="kpi-label">每发净价差</span><span class="kpi-value ${ranked.net_diff < 0 ? 'down' : 'up'}">${fmtSigned(ranked.net_diff)}</span><span class="kpi-sub">税后 A′ − B · 哈夫币/发</span></div>
             <div class="kpi"><span class="kpi-label">税后到手 A′</span><span class="kpi-value">${fmtNum(ranked.net_high_mean)}</span><span class="kpi-sub">原${esc(labels.high_mean_short)} ${fmtNum(ranked.high_mean)}</span></div>
-            <div class="kpi"><span class="kpi-label" title="${escAttr(labels.low_mean)}">买入成本 B</span><span class="kpi-value">${fmtNum(ranked.low_mean)}</span><span class="kpi-sub">工作日 ${ranked.partial ? `${ranked.weekday_days_used}/${ranked.weekdays}` : ranked.weekdays} 天均值</span></div>
+            <div class="kpi"><span class="kpi-label" title="${escAttr(labels.low_mean)}">买入成本 B</span><span class="kpi-value">${fmtNum(ranked.low_mean)}</span><span class="kpi-sub">工作日 ${ranked.partial ? `${ranked.weekday_days_used}/${ranked.weekdays}` : ranked.weekdays} 天中位数</span></div>
           </div>`
         : `<div class="chart-kpis">
             <div class="kpi primary"><span class="kpi-label">价差率</span><span class="kpi-value ${ranked.rate < 0 ? 'down' : 'up'}">${fmtPct(ranked.rate)}</span><span class="kpi-sub">默认排序指标（未扣税）</span></div>
-            <div class="kpi"><span class="kpi-label">每发均价差</span><span class="kpi-value ${ranked.diff < 0 ? 'down' : 'up'}">${fmtSigned(ranked.diff)}</span><span class="kpi-sub">A − B · 哈夫币/发</span></div>
-            <div class="kpi"><span class="kpi-label" title="${escAttr(labels.high_mean)}">${esc(labels.high_mean_short)} A</span><span class="kpi-value">${fmtNum(ranked.high_mean)}</span><span class="kpi-sub">周末 ${ranked.partial ? `${ranked.weekend_days_used}/${ranked.weekend_days}` : ranked.weekend_days} 天均值</span></div>
-            <div class="kpi"><span class="kpi-label" title="${escAttr(labels.low_mean)}">${esc(labels.low_mean_short)} B</span><span class="kpi-value">${fmtNum(ranked.low_mean)}</span><span class="kpi-sub">工作日 ${ranked.partial ? `${ranked.weekday_days_used}/${ranked.weekdays}` : ranked.weekdays} 天均值</span></div>
+            <div class="kpi"><span class="kpi-label">每发价差</span><span class="kpi-value ${ranked.diff < 0 ? 'down' : 'up'}">${fmtSigned(ranked.diff)}</span><span class="kpi-sub">A − B · 哈夫币/发</span></div>
+            <div class="kpi"><span class="kpi-label" title="${escAttr(labels.high_mean)}">${esc(labels.high_mean_short)} A</span><span class="kpi-value">${fmtNum(ranked.high_mean)}</span><span class="kpi-sub">周末 ${ranked.partial ? `${ranked.weekend_days_used}/${ranked.weekend_days}` : ranked.weekend_days} 天中位数</span></div>
+            <div class="kpi"><span class="kpi-label" title="${escAttr(labels.low_mean)}">${esc(labels.low_mean_short)} B</span><span class="kpi-value">${fmtNum(ranked.low_mean)}</span><span class="kpi-sub">工作日 ${ranked.partial ? `${ranked.weekday_days_used}/${ranked.weekdays}` : ranked.weekdays} 天中位数</span></div>
           </div>`)
       : `<div class="chart-kpis">
           <div class="kpi primary"><span class="kpi-label">价差率</span><span class="kpi-value muted">—</span><span class="kpi-sub">未纳入排名</span></div>
-          <div class="kpi"><span class="kpi-label">每发均价差</span><span class="kpi-value muted">—</span><span class="kpi-sub">未纳入排名</span></div>
+          <div class="kpi"><span class="kpi-label">每发价差</span><span class="kpi-value muted">—</span><span class="kpi-sub">未纳入排名</span></div>
           <div class="kpi"><span class="kpi-label" title="${escAttr(labels.high_mean)}">${esc(labels.high_mean_short)} A</span><span class="kpi-value muted">—</span><span class="kpi-sub">周末 ${period.weekend_days} 天</span></div>
           <div class="kpi"><span class="kpi-label" title="${escAttr(labels.low_mean)}">${esc(labels.low_mean_short)} B</span><span class="kpi-value muted">—</span><span class="kpi-sub">工作日 ${period.weekdays} 天</span></div>
         </div>`;
@@ -1018,7 +1009,7 @@
     const warning = !ranked
       ? `<div class="chart-warning"><strong>未纳入排名</strong><span>${esc(reason)}${s.summary.has_data ? ' 下方曲线仅展示已有记录，缺失日期不补 0。' : ''}</span></div>`
       : (taxOn && ranked.net_diff <= 0
-        ? `<div class="chart-warning"><strong>扣税后倒亏</strong><span>虽然原毛价差率为 ${fmtPct(ranked.rate)}，但按 ${taxPctStr}% 综合扣税估算后每发净价差为 ${fmtSigned(ranked.net_diff)}，每发净价差率 ${fmtPct(ranked.net_rate)}，按周末均价卖出不够本。</span></div>`
+        ? `<div class="chart-warning"><strong>扣税后倒亏</strong><span>虽然原毛价差率为 ${fmtPct(ranked.rate)}，但按 ${taxPctStr}% 综合扣税估算后每发净价差为 ${fmtSigned(ranked.net_diff)}，每发净价差率 ${fmtPct(ranked.net_rate)}，按周末参考价卖出不够本。</span></div>`
         : '');
 
     const hasData = points.some((p) => p.high !== null || p.low !== null);
@@ -1039,8 +1030,8 @@
       chartBlock = `<div class="chart-legend">
           <span class="legend-item"><i class="legend-line high"></i>${esc(labels.high)}</span>
           <span class="legend-item"><i class="legend-line low"></i>${esc(labels.low)}</span>
-          <span class="legend-item"><i class="legend-dot solid"></i>实心点：参与计算</span>
-          <span class="legend-item"><i class="legend-dot hollow"></i>空心点：不参与</span>
+          <span class="legend-item"><i class="legend-dot solid"></i>实心点为有效日期</span>
+          <span class="legend-item"><i class="legend-dot hollow"></i>空心点为排除日期</span>
           <span class="legend-item"><i class="legend-band"></i>周末</span>
           ${built.meta.points.some(p => p.unusual) ? '<span class="legend-item" style="color:#853c8c">紫虚线 · 近 14 天异常波动</span>' : ''}
         </div>
@@ -1076,47 +1067,27 @@
 
     let calcBlock;
     if (ranked) {
-      const sumHighLabel = sampled ? '周末采样高价合计' : '周末高价合计';
-      const sumLowLabel = sampled ? '工作日采样低价合计' : '工作日低价合计';
-      const incompleteNote = period.includes_incomplete_day
-        ? `当前区间包含未完结的当日数据（${period.incomplete_dates.join('、')}），结果仅供参考。`
-        : '';
-      const partialNote = ranked.partial
-        ? `<div class="calc-partial-note"><strong>仅 ${ranked.data_days}/${ranked.total_days} 天数据参与计算</strong>：窗口共 ${ranked.weekend_days} 个周末日、${ranked.weekdays} 个工作日，本型号仅 ${ranked.weekend_days_used} 个周末日有有效高价、${ranked.weekday_days_used} 个工作日有有效低价；分母按实际有效天数计算，缺失日不补 0。</div>`
-        : '';
-      if (taxOn) {
-        calcBlock = `<div class="calc-box">
-          <div class="calc-title">本型号扣税后计算过程 <span>原始精度参与排序</span></div>
-          ${partialNote}
-          <div class="calc-row"><b>A</b><span>${sumHighLabel} ${fmtNum(ranked.weekend_high_sum)} ÷ ${ranked.weekend_days_used} 个有效周末日 = <strong>${fmtNum(ranked.high_mean)}</strong></span></div>
-          <div class="calc-row"><b>税</b><span>每发扣税约 ${fmtNum(ranked.high_mean * taxInfo.rate)}（A × ${taxPctStr}%），税后到手 A′ = A × ${fmtTaxNumber(taxInfo.retention)} = <strong>${fmtNum(ranked.net_high_mean)}</strong></span></div>
-          <div class="calc-row"><b>B</b><span>买入成本：${sumLowLabel} ${fmtNum(ranked.weekday_low_sum)} ÷ ${ranked.weekday_days_used} 个有效工作日 = <strong>${fmtNum(ranked.low_mean)}</strong></span></div>
-          <div class="calc-row"><b>Δ</b><span>每发净价差：A′ − B = <strong>${fmtSigned(ranked.net_diff)}</strong> 哈夫币/发（原毛价差 ${fmtSigned(ranked.diff)}）</span></div>
-          <div class="calc-row"><b>%</b><span>净价差率：(A′ − B) ÷ B × 100% = <strong>${fmtPct(ranked.net_rate)}</strong>（原毛价差率 ${fmtPct(ranked.rate)}）</span></div>
-          <p class="calc-foot">按 ${taxPctStr}% 估算一次挂单售出（约 3% 保证金 + 10% 手续费，未含流拍重挂、超参考价惩罚费率与成交价回落），未逐周配对买卖日期。${sampled ? '自动采集为定时采样，非全天逐笔成交极值。' : ''}${incompleteNote}</p>
-        </div>`;
-      } else {
-        calcBlock = `<div class="calc-box">
-          <div class="calc-title">本型号计算过程（未扣税） <span>原始精度参与排序</span></div>
-          ${partialNote}
-          <div class="calc-row"><b>A</b><span>${sumHighLabel} ${fmtNum(ranked.weekend_high_sum)} ÷ ${ranked.weekend_days_used} 个有效周末日 = <strong>${fmtNum(ranked.high_mean)}</strong></span></div>
-          <div class="calc-row"><b>B</b><span>${sumLowLabel} ${fmtNum(ranked.weekday_low_sum)} ÷ ${ranked.weekday_days_used} 个有效工作日 = <strong>${fmtNum(ranked.low_mean)}</strong></span></div>
-          <div class="calc-row"><b>%</b><span>(A − B) ÷ B × 100% = <strong>${fmtPct(ranked.rate)}</strong></span></div>
-          <p class="calc-foot">页面显示两位小数，排序与计算使用未舍入原始精度。当前未扣交易手续费与保证金，也未逐周配对买卖日期。${sampled ? '自动采集为定时采样，非全天逐笔成交极值。' : ''}${incompleteNote}</p>
-        </div>`;
-      }
+      const sell = taxOn ? ranked.net_high_mean : ranked.high_mean;
+      const net = sell - ranked.low_mean;
+      calcBlock = `<div class="calc-box">
+        <div class="calc-title">参考价怎么算 <span>${ranked.measured_days} 天时段采样 · ${ranked.data_days - ranked.measured_days} 天日线估算</span></div>
+        <div class="calc-row"><b>A</b><span>${ranked.weekend_days_used} 个周末卖价的中位数 <strong>${fmtNum(ranked.high_mean)}</strong>${taxOn ? '，扣税 ' + taxPctStr + '% 后到手 ' + fmtNum(sell) : ''}</span></div>
+        <div class="calc-row"><b>B</b><span>${ranked.weekday_days_used} 个工作日买价的中位数 <strong>${fmtNum(ranked.low_mean)}</strong></span></div>
+        <div class="calc-row"><b>Δ</b><span>每发${taxOn ? '净' : ''}价差 ${fmtNum(sell)} − ${fmtNum(ranked.low_mean)} ≈ <strong>${fmtSigned(net)}</strong>（${fmtPct(100 * net / ranked.low_mean)}）</span></div>
+        <p class="calc-foot">时段采样不足时，从每日最低价向上取当日价差的 25% 作为买价，最高价向下取 25% 作为卖价。</p>
+      </div>`;
     } else {
       calcBlock = `<div class="calc-box">
         <div class="calc-title">未纳入排名</div>
         <div class="calc-row"><span>${esc(reason)}</span></div>
-        <p class="calc-foot">缺失日期不补 0；曲线只绘制已有记录。只有完全无记录、缺整组无法算出 A/B（周末无有效高价或工作日无有效低价）或 B = 0 时才不进入排行榜；不足窗口天数的型号已入榜并标注天数。</p>
+        <p class="calc-foot">缺失日期不补 0；曲线只绘制已有记录。只有完全无记录、缺整组无法算出 A/B（周末无有效卖价或工作日无有效买价）或 B = 0 时才不进入排行榜；不足窗口天数的型号已入榜并标注天数。</p>
       </div>`;
     }
 
     const strategy = state.strategy.get(item.id);
     const verdict = strategy ? '总榜第 ' + strategy.rank + ' 名 · ' +
-      (strategy.live.qualified ? '推荐' : '观望') : '周末预测';
-    const analysis = `<a class="strategy-link" href="/strategy?tax=${taxPctStr}&amp;item=${encodeURIComponent(item.id)}">${esc(verdict)}　查看预测与逐周盈亏 →</a>`;
+      strategy.live.label : '周末预测';
+    const analysis = `<a class="strategy-link" href="/strategy?tax=${taxPctStr}&amp;item=${encodeURIComponent(item.id)}">${esc(verdict)}　查看预测与买入上限 →</a>`;
     const intraday = state.dataset === 'moligod'
       ? `<price-timeline item="${escAttr(item.id)}"></price-timeline>` : '';
     $('#chart-content').innerHTML = `${head}${analysis}${intraday}${kpis}${warning}${weaponsBlock}${chartBlock}${calcBlock}`;

@@ -259,9 +259,10 @@ test('MOLIGOD 完整同步：隔离快照、默认 30 完整日、幂等与失�
   // 序列与 CSV 导出
   const series = getItemSeries(env.db, { dataset: 'moligod', itemId: lb.items[0].id }, { now: FIXED_NOW });
   assert.equal(series.series.length, 30);
-  assert.equal(series.series.filter((p) => p.participates === 'high').length, 9);
-  assert.equal(series.series.filter((p) => p.participates === 'low').length, 21);
+  assert.equal(series.series.filter((p) => p.participates === 'sell').length, 9);
+  assert.equal(series.series.filter((p) => p.participates === 'buy').length, 21);
   assert.ok(series.series.every((p) => !p.is_incomplete_day));
+  assert.ok(series.series.every(p => p.reference === p.low + (p.high - p.low) * (p.is_weekend ? 0.75 : 0.25)));
   const daily = getDailyExport(env.db, { dataset: 'moligod' }, { now: FIXED_NOW });
   const csv = buildDailyCsv(daily.rows, false);
   assert.ok(csv.includes('每日最高价,每日最低价'));

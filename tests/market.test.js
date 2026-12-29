@@ -104,7 +104,13 @@ test('非假日买入，周末卖出；边界、连续确认、异常、过期�
   assert.equal(signal(row, intraday(155), noon, 0.87).label, '卖价达标');
   assert.ok(!check([105, 105, 105], 'buy', 0.5).active);
   assert.ok(!check([105, 105]).active);
-  assert.ok(!check([110, 119, 110]).active);
+  assert.ok(!check([120, 130, 120]).active);
+  assert.equal(check([120, 120, 120]).label, '小额试买');
+  assert.equal(check([120, 120, 120]).buy, true);
+  assert.equal(check([130, 130, 130]).label, '等待回落');
+  row.trialOnly = true;
+  assert.equal(check([105, 105, 105]).label, '小额试买');
+  row.trialOnly = false;
   assert.equal(check([105, 105, 70]).label, '跳价待确认');
   assert.ok(check([151, 151, 152], 'sell').active);
   assert.ok(check([100, 110, 100]).limit < check([100, 100, 100]).limit);

@@ -10,7 +10,8 @@ const {
   countPeriod,
 } = require('./dates');
 const { beijingDate, beijingIso } = require('./time');
-const { computeRanking, buildSeries, isValidPrice, compareId, compareRanked } = require('./ranking');
+const { completedWindows, referencePrice } = require('./trading-days');
+const { typicalSpreads, computeRanking, buildSeries, isValidPrice, compareId, compareRanked } = require('./ranking');
 const { HttpError } = require('./errors');
 
 const DATASET_KEYS = ['snapshot', 'csv', 'live', 'moligod'];
@@ -66,10 +67,10 @@ function labelsFor(dataset) {
   if (dataset.mode === 'moligod') {
     return {
       sampled: false,
-      low_mean: '周一至周五最低价均值',
-      high_mean: '周末最高价均值',
-      low_mean_short: '工作日低价均值',
-      high_mean_short: '周末高价均值',
+      low_mean: '周一至周五买价中位数',
+      high_mean: '周末卖价中位数',
+      low_mean_short: '买价中位数',
+      high_mean_short: '卖价中位数',
       high: '每日最高价',
       low: '每日最低价',
       high_short: '最高价',
@@ -342,13 +343,10 @@ function buildLeaderboard(db, params = {}, { now = new Date() } = {}) {
 
   const items = loadItems(db, dataset.key);
   const prices = loadPrices(db, dataset, period.start, period.end);
-  const result = computeRanking({
-    items,
-    prices,
-    start: period.start,
-    end: period.end,
-    sort: 'rate',
-  });
+  const input = { items, prices, start: period.start, end: period.end };
+  const result = dataset.mode === 'moligod'
+    ? typicalSpreads({ ...input, windows: completedWindows(db, beijingDate(now)) })
+    : computeRanking(input);
 
   // 卖方交易税估算：税后到手 A_net = A × (1 - t)，买方成本 B 不变
   // 原始 high_mean / low_mean / diff / rate 始终保留原毛价差口径
@@ -451,8 +449,11 @@ function getItemSeries(db, params = {}, { now = new Date() } = {}) {
   const prices = loadItemPrices(db, dataset, itemId, period.start, period.end);
   const built = buildSeries({ itemId, prices, start: period.start, end: period.end });
   const today = beijingDate(now);
+  const typical = dataset.mode === 'moligod';
+  const samples = typical ? completedWindows(db, today).get(itemId) : null;
   const series = built.series.map((point) => ({
     ...point,
+    ...(typical ? spreadFields(point.date, point.high, point.low, samples?.get(point.date)) : {}),
     is_incomplete_day: dataset.mode === 'live' && point.date === today,
   }));
 
@@ -478,6 +479,11 @@ function getItemSeries(db, params = {}, { now = new Date() } = {}) {
   };
 }
 
+function spreadFields(date, high, low, sample) {
+  const price = referencePrice(date, high, low, sample);
+  return { ...price, participates: price.reference === null ? null : price.side };
+}
+
 function getDailyExport(db, params = {}, { now = new Date() } = {}) {
   const datasetKey = params.dataset || 'snapshot';
   const dataset = getDatasetRow(db, datasetKey);
@@ -490,6 +496,7 @@ function getDailyExport(db, params = {}, { now = new Date() } = {}) {
   });
   const prices = loadPrices(db, dataset, period.start, period.end);
   const dates = eachDate(period.start, period.end);
+  const windows = dataset.mode === 'moligod' ? completedWindows(db, beijingDate(now)) : null;
   const rows = [];
 
   for (const date of dates) {
@@ -497,10 +504,10 @@ function getDailyExport(db, params = {}, { now = new Date() } = {}) {
     const weekday = weekdayName(date);
     for (const item of items) {
       const rec = prices.get(item.id)?.get(date);
-      if (!rec) continue;
-      const high = isValidPrice(rec.high) ? rec.high : null;
-      const low = isValidPrice(rec.low) ? rec.low : null;
-      if (high === null && low === null) continue;
+      const sample = windows?.get(item.id)?.get(date);
+      const high = isValidPrice(rec?.high) ? rec.high : null;
+      const low = isValidPrice(rec?.low) ? rec.low : null;
+      if (high === null && low === null && !sample) continue;
       rows.push({
         date,
         weekday,
@@ -509,7 +516,9 @@ function getDailyExport(db, params = {}, { now = new Date() } = {}) {
         high,
         low,
         is_weekend: weekend,
-        participates: weekend ? (high !== null ? 'high' : null) : (low !== null ? 'low' : null),
+        ...(windows ? spreadFields(date, high, low, sample) : {
+          participates: weekend ? (high !== null ? 'high' : null) : (low !== null ? 'low' : null),
+        }),
         caliber: item.caliber,
         ammo_grade: item.ammo_grade,
       });

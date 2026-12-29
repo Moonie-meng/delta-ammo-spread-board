@@ -6,39 +6,7 @@ const { getDatasetRow, loadItems, loadPrices, normalizeTax } = require('./leader
 const { isValidPrice } = require('./ranking');
 const { weeklyForecasts } = require('./forecast');
 
-// 国务院办公厅国办发明电〔2025〕7号、〔2026〕10号。
-const makeup = new Set(['2026-01-04', '2026-02-14', '2026-02-28', '2026-05-09',
-  '2026-09-20', '2026-10-10', '2027-01-31', '2027-02-14', '2027-05-08',
-  '2027-09-26', '2027-10-09']);
-const holidays = new Set([
-  ['2026-01-01', '2026-01-03'], ['2026-02-15', '2026-02-23'],
-  ['2026-04-04', '2026-04-06'], ['2026-05-01', '2026-05-05'],
-  ['2026-06-19', '2026-06-21'], ['2026-09-25', '2026-09-27'],
-  ['2026-10-01', '2026-10-07'], ['2027-01-01', '2027-01-03'],
-  ['2027-02-05', '2027-02-13'], ['2027-04-03', '2027-04-05'],
-  ['2027-05-01', '2027-05-05'], ['2027-06-09', '2027-06-09'],
-  ['2027-09-15', '2027-09-15'], ['2027-10-01', '2027-10-07'],
-].flatMap(([start, end]) => eachDate(start, end)));
-
-function calendarDay(date) {
-  const weekday = weekdayOf(date);
-  const holiday = holidays.has(date);
-  const work = makeup.has(date);
-  const weekend = weekday >= 5;
-  const label = !calendarKnown(date) ? '假期待定' : work ? '调休上班' :
-    holiday ? '假期' : weekend ? '周末' : '工作日';
-  return { date, weekday, holiday, work, weekend, label, known: calendarKnown(date),
-    before: !holiday && holidays.has(addDays(date, 1)),
-    after: !holiday && holidays.has(addDays(date, -1)) };
-}
-
-function calendarKnown(date) {
-  return date >= '2026-01-01' && date <= '2027-12-31';
-}
-
-function buyDay(date) {
-  return weekdayOf(date) < 5 && calendarKnown(date) && !holidays.has(date);
-}
+const { makeup, holidays, calendarDay, calendarKnown, buyDay, quantile } = require('./trading-days');
 
 function nextTrade(now) {
   const local = beijingIso(now);
@@ -54,13 +22,6 @@ function nextTrade(now) {
     holiday: holidays.has(saturday) || holidays.has(sunday),
     makeup: makeup.has(saturday) || makeup.has(sunday),
   };
-}
-
-function quantile(values, p = 0.5) {
-  const sorted = [...values].sort((a, b) => a - b);
-  const index = (sorted.length - 1) * p;
-  const lower = sorted[Math.floor(index)];
-  return lower + (sorted[Math.ceil(index)] - lower) * (index % 1);
 }
 
 // 工作日与周末分开建立基线，避免把规律性的周末涨价当成异常。
@@ -187,9 +148,14 @@ function analyze(prices, today, retention, trade, windows = new Map(), currentBu
     averageLoss: losses.length ? -losses.reduce((sum, w) => sum + w.profit, 0) / losses.length : null,
   });
   if (higherWeeks <= weeks.length / 2) reasons.push('周末价格走高的周数未过半');
-  if (q25 <= 0) reasons.push('偏弱周扣税后不赚钱');
-  if (result.worst < -10) reasons.push('最差周亏损超过 10%');
-  if (stress <= 0) reasons.push('买贵卖低后收益不足');
+  if (q25 < -3) reasons.push('偏弱周亏损超过 3%');
+  if (losses.length * 2 >= weeks.length) reasons.push('亏损周占一半以上');
+  // 单次较大回撤仍计入综合分。只有其余周均未亏且压力收益为正时才允许试买。
+  if (result.worst < -15) {
+    result.trialOnly = weeks.length >= 6 && losses.length === 1 && stress > 0 && q25 > 0 && result.worst >= -25;
+    if (!result.trialOnly) reasons.push('最差周亏损超过 15%');
+  }
+  if (stress < -3) reasons.push('买贵卖低时典型周亏损超过 3%');
   if (flags.some(date => diffDays(date, today) <= 7)) reasons.push('近 7 天有异常波动');
   if (error > 15) reasons.push('历史预测误差超过 15%');
   if (stale || !trade || weeks.length < 4) return result;
@@ -213,14 +179,20 @@ function analyze(prices, today, retention, trade, windows = new Map(), currentBu
   }
   projection.profit = projection.sell * retention - projection.buy;
   projection.rate = 100 * projection.profit / projection.buy;
-  projection.limit = Math.floor(projection.cautious * retention / 1.05);
-  if (projection.limit < (currentBuy ?? projection.buy)) {
-    reasons.push(currentBuy === null ? '近期买价高于参考上限' : '当前买价高于参考上限');
-  }
+  projection.limit = buyLimits(projection, retention, 0).limit;
+  // 价格只影响当下信号，避免好型号因报价略高从候选列表消失。
+  if (currentBuy === null && projection.limit < projection.buy) reasons.push('近期买价高于参考上限');
   result.projection = projection;
   result.eligible = !reasons.length;
-  result.score = Math.min(q25, stress, projection.rate);
   return result;
+}
+
+// 达标档保留 5% 保守空间。试买档同时限制预期收益和压力情形的亏损。
+function buyLimits(p, retention, volatility) {
+  const conservativeNet = p.cautious * retention * Math.exp(-volatility);
+  const strict = Math.floor(conservativeNet / 1.05);
+  const limit = Math.floor(Math.min(p.sell * retention / 1.02, conservativeNet / 0.95));
+  return { conservativeNet, strict, limit };
 }
 
 function signal(row, quotes, now, retention) {
@@ -254,8 +226,8 @@ function signal(row, quotes, now, retention) {
   info.samples = quotes.length - start;
   const p = row.projection;
   if (!p) return { ...info, label: '历史不足' };
-  info.conservativeNet = p.cautious * retention * Math.exp(-volatility);
-  info.limit = Math.floor(info.conservativeNet / 1.05);
+  Object.assign(info, buyLimits(p, retention, volatility));
+  info.expected = (p.sell * retention / last.price - 1) * 100;
   info.margin = (info.conservativeNet / last.price - 1) * 100;
   info.limitProfit = p.sell * retention - info.limit;
   info.trend = quotes.slice(start).slice(-30).map(q => q.price);
@@ -265,17 +237,34 @@ function signal(row, quotes, now, retention) {
   info.qualified = row.eligible;
   const confirmed = quotes.slice(-2);
   if (confirmed.every(q => q.price >= p.sell)) {
+    info.qualified = false;
     return { ...info, active: true, label: '卖价达标' };
   }
   if (!row.eligible) return { ...info, label: '观望' };
-  info.active = confirmed.every(q => q.price <= info.limit);
-  return { ...info, label: info.active ? '买价达标' : '等待回落' };
+  info.buy = confirmed.every(q => q.price <= info.limit);
+  const strict = info.buy && !row.trialOnly && confirmed.every(q => q.price <= info.strict);
+  return { ...info, active: info.buy, label: !info.buy
+    ? last.price <= info.limit ? '等待确认' : '等待回落'
+    : strict ? '买价达标' : '小额试买' };
+}
+
+// 所有收益按百分点计。限制单个极端值的影响，亏损频率和预测偏差额外扣分。
+function composite(row) {
+  const live = row.live;
+  if (!Number.isFinite(live?.margin)) return null;
+  const clip = x => Math.max(-40, Math.min(40, x ?? 0));
+  const lossRate = row.weeks?.length ? row.losses / row.weeks.length : 0;
+  return 0.35 * clip(live.expected) + 0.30 * clip(live.margin)
+    + 0.20 * clip(row.stress) + 0.15 * clip(row.q25)
+    + 0.1 * Math.min(0, clip(row.worst)) - 8 * lossRate - 0.15 * clip(row.error) - 0.5 * (live.volatility ?? 0);
 }
 
 function rankRecommendations(items) {
-  items.sort((a, b) => Number(Boolean(b.live?.qualified)) - Number(Boolean(a.live?.qualified))
-    || (b.live?.margin ?? -Infinity) - (a.live?.margin ?? -Infinity)
+  for (const row of items) row.score = composite(row);
+  const tier = row => row.live?.buy ? 2 : row.live?.qualified ? 1 : 0;
+  items.sort((a, b) => tier(b) - tier(a)
     || (b.score ?? -Infinity) - (a.score ?? -Infinity)
+    || (b.live?.margin ?? -Infinity) - (a.live?.margin ?? -Infinity)
     || a.id.localeCompare(b.id));
   items.forEach((item, index) => {
     item.rank = index + 1;

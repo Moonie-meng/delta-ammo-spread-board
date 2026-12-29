@@ -17,13 +17,14 @@
     connectedCallback() {
       if (this.canvas && this.data?.id === this.getAttribute('item') && this.data.range === range) {
         this.resize.observe(this.canvas);
+        this.draw();
         document.addEventListener('visibilitychange', this.onVisible);
         if (Date.now() >= this.next) this.load();
         else this.timer = setTimeout(this.onVisible, this.next - Date.now());
         return;
       }
       this.innerHTML = `
-        <div class="pt-head"><strong>分时价格</strong>
+        <div class="pt-head"><strong>${this.forecast ? '分时价格与未来七天预测' : '分时价格'}</strong>
           <div role="group" aria-label="分时时间范围">${options.map(([value, label]) =>
             `<button type="button" data-range="${value}">${label}</button>`).join('')}</div>
         </div>
@@ -44,11 +45,10 @@
       this.canvas.onpointermove = this.canvas.onpointerdown = event => {
         if (!this.data) return;
         const bounds = this.canvas.getBoundingClientRect();
-        const position = (event.clientX - bounds.left - this.left) / (bounds.width - this.left - 12);
-        const rows = this.data.points;
-        const time = rows[0].ts + position * (rows.at(-1).ts - rows[0].ts);
-        this.index = rows.reduce((best, point, i) =>
-          Math.abs(point.ts - time) < Math.abs(rows[best].ts - time) ? i : best, 0);
+        const px = event.clientX - bounds.left;
+        const xs = this.positions;
+        if (!xs) return;
+        this.index = xs.reduce((best, x, i) => Math.abs(px - x) < Math.abs(px - xs[best]) ? i : best, 0);
         this.draw();
       };
       this.canvas.onpointerleave = event => {
@@ -59,8 +59,8 @@
         if (event.key === 'Escape') return this.resetPoint();
         if (!['ArrowLeft', 'ArrowRight'].includes(event.key)) return;
         event.preventDefault();
-        const last = this.data.points.length - 1;
-        this.index = Math.max(0, Math.min(last, (this.index ?? last) + (event.key === 'ArrowLeft' ? -1 : 1)));
+        const last = this.data.points.length - 1 + (this.forecast?.length || 0);
+        this.index = Math.max(0, Math.min(last, (this.index ?? this.data.points.length - 1) + (event.key === 'ArrowLeft' ? -1 : 1)));
         this.draw();
       };
       this.resize = new ResizeObserver(() => this.draw());
@@ -114,10 +114,11 @@
         const data = await response.json();
         if (controller.signal.aborted) return;
         if (!response.ok) throw new Error(data.error?.message || '暂时无法获取分时行情');
-        const selectedTime = this.index == null ? null : this.data?.points[this.index]?.ts;
+        const futureIndex = this.index == null ? -1 : this.index - this.data.points.length;
+        const selectedTime = this.data?.points[this.index]?.ts;
         this.data = data;
         const found = data.points.findIndex(p => p.ts === selectedTime);
-        this.index = found < 0 ? null : found;
+        this.index = futureIndex >= 0 ? data.points.length + futureIndex : found < 0 ? null : found;
         const last = data.points.at(-1);
         const lag = data.serverTime - last.ts;
         const unit = data.minutes === 60 ? '1 小时' : data.minutes + ' 分钟';
@@ -147,8 +148,10 @@
       const rows = this.data.points;
       const first = rows[0].ts;
       const last = rows.at(-1).ts;
-      const min = Math.min(...rows.map(p => p.low));
-      const max = Math.max(...rows.map(p => p.high));
+      const future = this.forecast || [];
+      const all = rows.concat(future);
+      const min = Math.min(...all.map(p => p.low));
+      const max = Math.max(...all.map(p => p.high));
       const unit = Math.max(1, (max - min) / 4);
       const base = 10 ** Math.floor(Math.log10(unit));
       const step = [1, 1.5, 2, 2.5, 3, 4, 5, 6, 8, 10].find(v => v * base >= unit) * base;
@@ -159,7 +162,19 @@
       const left = this.left;
       const right = w - 12;
       const bottom = h - 36;
-      const x = ts => left + (ts - first) / (last - first || 1) * (right - left);
+      // 共用价格轴，左侧按真实时间间隔，右侧每天一个预测点。
+      const split = future.length ? left + (right - left) * 0.59 : right;
+      const end = future.length ? split - 8 : split;
+      const x = ts => left + (ts - first) / (last - first || 1) * (end - left);
+      const fx = i => split + (i + 0.5) * (right - split) / future.length;
+      this.positions = rows.map(p => x(p.ts)).concat(future.map((_, i) => fx(i)));
+      if (future.length) {
+        ctx.fillStyle = '#142335';
+        ctx.fillRect(split, 12, right - split, bottom - 12);
+      }
+      canvas.setAttribute('aria-label', future.length
+        ? '左侧实线为分时高低价和均价，右侧虚线为未来七天每日高低价预测，方向键可切换'
+        : '北京时间分时高低价与均价，方向键查看各时点');
       const y = price => bottom - (bottom - 14) * (price - floor) / (ceiling - floor);
       ctx.fillStyle = '#a9b7c7';
       ctx.strokeStyle = '#303945';
@@ -172,7 +187,7 @@
         ctx.lineTo(right, y(price));
         ctx.fillText(fmt.format(price), left - 8, y(price) + 4);
       }
-      const divisions = Math.max(1, Math.min(7, Math.floor((right - left) / 103), rows.length - 1));
+      const divisions = Math.max(1, Math.min(7, Math.floor((end - left) / 90), rows.length - 1));
       for (let i = 0; i <= divisions; i++) {
         const ts = first + Math.round((last - first) * i / divisions / 60000) * 60000;
         const pos = x(ts);
@@ -185,12 +200,32 @@
       }
       ctx.stroke();
       ctx.setLineDash([]);
-      const active = rows[this.index ?? rows.length - 1];
+      if (future.length) {
+        ctx.fillStyle = '#b6ccea';
+        ctx.beginPath();
+        ctx.moveTo(split, 12);
+        ctx.lineTo(split, bottom);
+        ctx.strokeStyle = '#819aba';
+        ctx.stroke();
+        ctx.textAlign = 'center';
+        ctx.fillText('分时 · 实线', (left + end) / 2, 12);
+        ctx.fillText('预测 · 虚线', (split + right) / 2, 12);
+        const stride = (right - split) / future.length >= 46 ? 1 : (right - split) >= 165 ? 2 : 6;
+        future.forEach((p, i) => {
+          if (i % stride) return;
+          const pos = Math.min(right - 17, Math.max(split + 20, fx(i)));
+          ctx.fillStyle = p.holiday ? '#ffd193' : '#b6ccea';
+          ctx.fillText(p.date.slice(5), pos, bottom + 16);
+          ctx.fillText(p.holiday ? '假期' : p.work ? '调休' : '周' + '一二三四五六日'[p.weekday], pos, bottom + 30);
+        });
+      }
+      const active = all[this.index] || rows.at(-1);
+      const cursor = this.positions[this.index] ?? end;
       if (this.index != null) {
         ctx.strokeStyle = '#c4cfd9';
         ctx.beginPath();
-        ctx.moveTo(x(active.ts), 14);
-        ctx.lineTo(x(active.ts), bottom);
+        ctx.moveTo(cursor, 14);
+        ctx.lineTo(cursor, bottom);
         ctx.stroke();
       }
       for (const [key, , color] of series) {
@@ -203,14 +238,32 @@
           else ctx.lineTo(x(p.ts), y(p[key]));
         });
         ctx.stroke();
+        if (future.length && key !== 'avg') {
+          ctx.setLineDash([5, 4]);
+          ctx.beginPath();
+          ctx.moveTo(end, y(rows.at(-1)[key]));
+          future.forEach((point, i) => ctx.lineTo(fx(i), y(point[key])));
+          ctx.stroke();
+          ctx.setLineDash([]);
+          ctx.fillStyle = color;
+          future.forEach((point, i) => {
+            ctx.beginPath();
+            ctx.arc(fx(i), y(point[key]), 2.5, 0, Math.PI * 2);
+            ctx.fill();
+          });
+        }
+        const label = this.querySelector('.pt-' + key);
+        label.hidden = active[key] == null;
+        if (label.hidden) continue;
         ctx.beginPath();
-        ctx.arc(x(active.ts), y(active[key]), 3, 0, Math.PI * 2);
+        ctx.arc(cursor, y(active[key]), 3, 0, Math.PI * 2);
         ctx.fillStyle = '#0b0f15';
         ctx.fill();
         ctx.stroke();
         this.querySelector('.pt-' + key + ' b').textContent = fmt.format(active[key]);
       }
-      this.querySelector('time').textContent = clock(active.ts);
+      this.querySelector('time').textContent = active.date
+        ? active.date.slice(5) + ' ' + active.label + ' · 预测' : clock(active.ts);
     }
   }
   customElements.define('price-timeline', PriceTimeline);

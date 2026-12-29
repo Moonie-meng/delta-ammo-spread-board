@@ -39,7 +39,7 @@ test('同周配对，卖价扣税，保留利润空间，逐周预测只使用�
   assert.equal(row.error, 0);
   assert.equal(row.projection.sell, 150);
   assert.equal(row.projection.buy, 105);
-  assert.equal(row.projection.limit, 124);
+  assert.equal(row.projection.limit, 127);
   assert.equal(row.projection.profit, 25.5);
   assert.equal(evaluate(prices, '2026-12-28', 80).eligible, false);
   prices.set('2026-12-27', { low: 135, high: 5000 });
