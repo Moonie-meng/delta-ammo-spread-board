@@ -52,7 +52,14 @@ price-timeline canvas { display: block; width: 100%; height: clamp(225px,24vw,32
 .outlook { margin: 10px 0 18px; }
 .judgement span.trial { color: #844300; background: #ffe2aa; font-weight: 700; }
 .forecast-scroll { overflow-x: auto; }
-.day-grid { display: grid; grid-template-columns: repeat(8,minmax(0,1fr)); gap: 4px; min-width: 740px; }
+.day-grid { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(94px, 1fr); gap: 4px; }
+.next-day { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 6px 24px; font-size: 13px; margin-bottom: 16px; padding: 12px; background: var(--card-2); border-radius: 10px; }
+.next-day b { color: #047762; font-size: 15px; font-variant-numeric: tabular-nums; }
+.next-day span:last-child b { color: #be4b0b; }
+@media (max-width: 590px) {
+  .next-day { gap: 5px 12px; padding: 10px 4px; }
+  .next-day span:first-child { width: 100%; text-align: center; }
+}
 .day-grid div:first-child { position: sticky; left: 0; background: #f3eee4; }
 .day-grid div { display: grid; gap: 4px; padding: 10px 4px; text-align: center; border-radius: 8px; background: var(--card-2); font-size: 13px; }
 .day-grid small { color: var(--ink-3); }

@@ -147,7 +147,7 @@ function trainPanel(prices, today, calendarDay, horizon = 7) {
       points: [], errors: [], baseline: [], residuals: [], simple: [], extended: [],
       groups: { work: [], weekend: [], holiday: [], makeup: [] } });
   }
-  // Validate the same seven leads as the displayed curve, on disjoint target weeks.
+  // Keep the first seven leads as the strategy validation window regardless of chart range.
   for (const { id, rows } of panel) {
     const last = rows.at(-1);
     const output = result.get(id);
@@ -271,7 +271,7 @@ function weeklyForecasts(db, dataset, today, calendarDay) {
   const cached = caches.get(db);
   if (cached?.key === key) return cached.result;
   const prices = loadPrices(db, dataset, '0001-01-01', addDays(today, -1));
-  const result = trainPanel(prices, today, calendarDay, 14);
+  const result = trainPanel(prices, today, calendarDay, 30);
   caches.set(db, { key, result });
   return result;
 }

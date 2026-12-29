@@ -7,6 +7,9 @@
     ['low', '最低价', '#21d585'],
   ];
   const options = [['24h', '24 小时'], ['7d', '7 天'], ['30d', '30 天']];
+  const horizons = { '24h': 1, '7d': 7, '30d': 30 };
+  const weekday = index => '周' + '一二三四五六日'[index];
+  const localWeekday = ms => weekday((new Date(ms + 28800000).getUTCDay() + 6) % 7);
   const fmt = new Intl.NumberFormat('zh-CN', { maximumFractionDigits: 2 });
   const clock = ms => new Date(ms + 28800000).toISOString().slice(5, 16).replace('T', ' ');
   let range = '24h';
@@ -14,8 +17,19 @@
   class PriceTimeline extends HTMLElement {
     static observedAttributes = ['item'];
 
+    updateForecast() {
+      if (!this.forecast) return;
+      const days = horizons[range];
+      this.future = this.forecast.slice(0, days);
+      const count = this.future.length;
+      const title = count === 1 ? '明日预测' : '未来 ' + count + ' 天预测';
+      this.querySelector('.pt-head strong').textContent = count ? '分时价格与' + title : '分时价格';
+      this.dispatchEvent(new CustomEvent('forecastchange', { bubbles: true, detail: this.future }));
+    }
+
     connectedCallback() {
       if (this.canvas && this.data?.id === this.getAttribute('item') && this.data.range === range) {
+        this.updateForecast();
         this.resize.observe(this.canvas);
         this.draw();
         document.addEventListener('visibilitychange', this.onVisible);
@@ -24,7 +38,7 @@
         return;
       }
       this.innerHTML = `
-        <div class="pt-head"><strong>${this.forecast ? '分时价格与未来七天预测' : '分时价格'}</strong>
+        <div class="pt-head"><strong>分时价格</strong>
           <div role="group" aria-label="分时时间范围">${options.map(([value, label]) =>
             `<button type="button" data-range="${value}">${label}</button>`).join('')}</div>
         </div>
@@ -59,7 +73,7 @@
         if (event.key === 'Escape') return this.resetPoint();
         if (!['ArrowLeft', 'ArrowRight'].includes(event.key)) return;
         event.preventDefault();
-        const last = this.data.points.length - 1 + (this.forecast?.length || 0);
+        const last = this.data.points.length - 1 + (this.future?.length || 0);
         this.index = Math.max(0, Math.min(last, (this.index ?? this.data.points.length - 1) + (event.key === 'ArrowLeft' ? -1 : 1)));
         this.draw();
       };
@@ -95,6 +109,8 @@
       this.request = controller;
       const meta = this.querySelector('.pt-meta');
       if (reset) {
+        this.updateForecast();
+        this.querySelector('.pt-avg').hidden = false;
         this.index = null;
         this.data = null;
         this.canvas.width = this.canvas.width;
@@ -148,7 +164,7 @@
       const rows = this.data.points;
       const first = rows[0].ts;
       const last = rows.at(-1).ts;
-      const future = this.forecast || [];
+      const future = this.future || [];
       const all = rows.concat(future);
       const min = Math.min(...all.map(p => p.low));
       const max = Math.max(...all.map(p => p.high));
@@ -161,19 +177,22 @@
       this.left = Math.ceil(ctx.measureText(fmt.format(ceiling)).width) + 14;
       const left = this.left;
       const right = w - 12;
-      const bottom = h - 36;
+      const bottom = h - 51;
       // 共用价格轴，左侧按真实时间间隔，右侧每天一个预测点。
-      const split = future.length ? left + (right - left) * 0.59 : right;
+      const forecastWidth = future.length === 1
+        ? Math.min(230, Math.max(80, (right - left) * 0.23)) : (right - left) * 0.41;
+      const split = future.length ? right - forecastWidth : right;
       const end = future.length ? split - 8 : split;
       const x = ts => left + (ts - first) / (last - first || 1) * (end - left);
-      const fx = i => split + (i + 0.5) * (right - split) / future.length;
+      const fx = i => future.length === 1 ? right - 28
+        : split + (i + 0.5) * (right - split) / future.length;
       this.positions = rows.map(p => x(p.ts)).concat(future.map((_, i) => fx(i)));
       if (future.length) {
         ctx.fillStyle = '#142335';
         ctx.fillRect(split, 12, right - split, bottom - 12);
       }
       canvas.setAttribute('aria-label', future.length
-        ? '左侧实线为分时高低价和均价，右侧虚线为未来七天每日高低价预测，方向键可切换'
+        ? '左侧实线为分时高低价和均价，右侧虚线为未来 ' + future.length + ' 天每日高低价预测，方向键可切换'
         : '北京时间分时高低价与均价，方向键查看各时点');
       const y = price => bottom - (bottom - 14) * (price - floor) / (ceiling - floor);
       ctx.fillStyle = '#a9b7c7';
@@ -197,6 +216,7 @@
         const label = clock(ts);
         ctx.fillText(label.slice(6), pos, bottom + 15);
         ctx.fillText(label.slice(0, 5), pos, bottom + 30);
+        ctx.fillText(localWeekday(ts), pos, bottom + 45);
       }
       ctx.stroke();
       ctx.setLineDash([]);
@@ -210,14 +230,18 @@
         ctx.textAlign = 'center';
         ctx.fillText('分时 · 实线', (left + end) / 2, 12);
         ctx.fillText('预测 · 虚线', (split + right) / 2, 12);
-        const stride = (right - split) / future.length >= 46 ? 1 : (right - split) >= 165 ? 2 : 6;
-        future.forEach((p, i) => {
-          if (i % stride) return;
-          const pos = Math.min(right - 17, Math.max(split + 20, fx(i)));
+        // Evenly thin the tick labels while retaining both endpoints on narrow screens.
+        const ticks = Math.min(future.length, Math.max(2, Math.floor(forecastWidth / 50)));
+        for (let tick = 0; tick < ticks; tick++) {
+          const i = Math.round(tick * (future.length - 1) / Math.max(1, ticks - 1));
+          const p = future[i];
+          const pos = Math.min(right - 17, Math.max(split + 17, fx(i)));
           ctx.fillStyle = p.holiday ? '#ffd193' : '#b6ccea';
-          ctx.fillText(p.date.slice(5), pos, bottom + 16);
-          ctx.fillText(p.holiday ? '假期' : p.work ? '调休' : '周' + '一二三四五六日'[p.weekday], pos, bottom + 30);
-        });
+          ctx.fillText(p.date.slice(5), pos, bottom + 15);
+          ctx.fillText(weekday(p.weekday), pos, bottom + 30);
+          const tag = p.holiday ? '假期' : p.work ? '调休' : p.before ? '节前' : p.after ? '节后' : '';
+          if (tag) ctx.fillText(tag, pos, bottom + 45);
+        }
       }
       const active = all[this.index] || rows.at(-1);
       const cursor = this.positions[this.index] ?? end;
@@ -263,7 +287,8 @@
         this.querySelector('.pt-' + key + ' b').textContent = fmt.format(active[key]);
       }
       this.querySelector('time').textContent = active.date
-        ? active.date.slice(5) + ' ' + active.label + ' · 预测' : clock(active.ts);
+        ? active.date.slice(5) + ' ' + weekday(active.weekday) + ' · ' + active.label + '预测'
+        : clock(active.ts) + ' ' + localWeekday(active.ts);
     }
   }
   customElements.define('price-timeline', PriceTimeline);

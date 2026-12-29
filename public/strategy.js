@@ -178,9 +178,17 @@ function projectionHtml(row) {
   <p>${p.target?.map(short).join('、') || '周末'} 参考卖价 <strong>${num(p.sell)}</strong> / 发。</p>`;
 }
 
-function forecastHtml(row) {
-  const points = row.forecast?.points;
-  if (points?.length !== 7) return '<p>历史数据不足，暂时只显示分时价格。</p>';
+$('#detail').addEventListener('forecastchange', event => {
+  $('#outlook').innerHTML = forecastHtml(event.detail);
+});
+
+function forecastHtml(points) {
+  if (!points.length) return '<p>历史数据不足，暂时只显示分时价格。</p>';
+  if (points.length === 1) {
+    const day = points[0];
+    return `<div class="next-day"><span>${short(day.date)} 周${'一二三四五六日'[day.weekday]} · ${day.label}</span>
+      <span>预测最低 <b>${num(day.low)}</b></span><span>预测最高 <b>${num(day.high)}</b></span></div>`;
+  }
   const cards = points.map(d => `<div class="${d.holiday ? 'holiday' : d.work ? 'makeup' : d.weekend ? 'rest' : ''}">
     <span>${short(d.date)} 周${'一二三四五六日'[d.weekday]}</span>
     <small>${d.label}${d.before ? ' · 节前' : d.after ? ' · 节后' : ''}${d.season?.age === 0 ? ' · ' + d.season.name + d.season.kind : ''}</small>
@@ -212,7 +220,6 @@ function showItem(row) {
   const quote = $('#quote');
   const entered = selected === row.id && quote && quote.value !== quote.defaultValue ? quote.value : null;
   const focused = quote && document.activeElement === quote;
-  const outlook = forecastHtml(row);
   selected = row.id;
   const query = new URLSearchParams({ tax: board.tax, item: row.id });
   history.replaceState(null, '', '/strategy?' + query + location.hash);
@@ -245,11 +252,11 @@ function showItem(row) {
     </div>
     <p class="decision">${why} <strong>${warning}${cost}</strong></p>
     <div id="timeline-slot"></div>
-    ${outlook}
+    <div id="outlook"></div>
     ${calc}
     ${liveHtml(row)}
     ${projectionHtml(row)}`;
-  timeline.forecast = row.forecast?.points?.length === 7 ? row.forecast.points : [];
+  timeline.forecast = row.forecast?.points || [];
   timeline.setAttribute('item', row.id);
   $('#timeline-slot').replaceWith(timeline);
   if (p) {

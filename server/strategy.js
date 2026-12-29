@@ -287,7 +287,14 @@ function buildStrategy(db, tax, now, market) {
       ? latest.price : null;
     const model = forecasts.get(id) || { points: [], checks: 0 };
     const row = analyze(prices.get(id) || [], today, retention, trade, market?.windows.get(id), currentBuy, model);
-    row.forecast = { ...model, points: model.points.filter(d => d.date > today).slice(0, 7) };
+    // Keep the weekly diagnostics intact. Only send chart fields for the longer leads.
+    const points = model.points.filter(d => d.date > today).map((point, index) => {
+      if (index < 7) return point;
+      const { date, weekday, label, high, low, weekend, holiday, work, before, after, season } = point;
+      return { date, weekday, label, high, low, weekend, holiday, work, before, after,
+        season: season?.age === 0 ? season : undefined };
+    });
+    row.forecast = { ...model, points };
     if (market) row.live = signal(row, quotes, now, retention);
     return { id, name, ...row };
   });

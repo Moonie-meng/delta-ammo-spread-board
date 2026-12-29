@@ -69,6 +69,17 @@ test('预测窗口覆盖明日起七天，未来价格不能影响训练和滚�
   assert.equal(Object.values(row.groups).reduce((total, group) => total + group.count, 0), row.checks);
   assert.ok(row.points.every(d => d.low > 0 && d.high >= d.low && Number.isFinite(d.high)));
   assert.equal(first.get('c').validated, false);
+  const month = trainPanel(panel, today, calendarDay, 30).get('a');
+  const future = month.points.filter(p => p.date > today);
+  assert.equal(future.length, 30);
+  assert.deepEqual(future.slice(0, 7), row.points.slice(1));
+  assert.equal(month.error, row.error);
+  assert.equal(month.downside, row.downside);
+  for (const [index, p] of future.entries()) {
+    assert.equal(p.date, addDays(today, index + 1));
+    assert.equal(p.weekday, calendarDay(p.date).weekday);
+    assert.ok(p.low > 0 && p.high >= p.low && Number.isFinite(p.high));
+  }
   source.set(today, { low: 900, high: 999 });
   source.set(addDays(today, 3), { low: 12, high: 999999 });
   assert.deepEqual(trainPanel(panel, today, calendarDay).get('a'), row);
