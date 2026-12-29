@@ -50,7 +50,8 @@ function sampleCsvJan() {
   return `\uFEFF${lines.join('\r\n')}\r\n`;
 }
 
-test('静态资源与初始 overview：默认历史快照，CSV/自动采集未启用', async () => {
+test('静态资源与初始 overview：默认历史快照，CSV/自动采集未启用', async t => {
+  t.mock.timers.enable({ apis: ['Date'], now: Date.parse('2026-12-29T12:00:00+08:00') });
   await withServer(async ({ baseUrl }) => {
     const home = await fetch(`${baseUrl}/`);
     assert.equal(home.status, 200);

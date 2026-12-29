@@ -7,6 +7,7 @@ const { ensureSnapshotSeeded } = require('./snapshot');
 const { createLiveScheduler } = require('./live');
 const { createMoligodScheduler } = require('./moligod');
 const { createRequestHandler } = require('./app');
+const { createMarket } = require('./market');
 
 async function startServer({ config = loadConfig(), logger = console, schedulerOptions = {}, moligodSchedulerOptions = {} } = {}) {
   const db = openDatabase(config.dbPath);
@@ -32,7 +33,8 @@ async function startServer({ config = loadConfig(), logger = console, schedulerO
     logger,
     ...moligodSchedulerOptions,
   });
-  const handler = createRequestHandler({ db, config, scheduler, moligodScheduler, logger });
+  const market = createMarket({ db, config, client: moligodScheduler.client, logger });
+  const handler = createRequestHandler({ db, config, scheduler, moligodScheduler, market, logger });
   const server = http.createServer(handler);
 
   await new Promise((resolve, reject) => {
@@ -45,6 +47,7 @@ async function startServer({ config = loadConfig(), logger = console, schedulerO
 
   if (scheduler) scheduler.start();
   moligodScheduler.start();
+  market.start();
 
   const address = server.address();
   const actualPort = typeof address === 'object' && address ? address.port : config.port;
@@ -52,7 +55,7 @@ async function startServer({ config = loadConfig(), logger = console, schedulerO
   logger?.log?.(`[server] 三角洲行动 · 子弹价差榜已启动：http://${displayHost}:${actualPort}`);
   logger?.log?.(`[server] 数据库：${config.dbPath}`);
   if (!enableOrziceCollect) {
-    logger?.log?.(`[server] 数据模式：仅每日最高/最低日线（自动定时更新）；MOLIGOD 默认每 ${config.moligod.pollMinutes} 分钟后台同步一次，无需手动操作`);
+    logger?.log?.(`[server] MOLIGOD 日线间隔 ${config.moligod.pollMinutes} 分钟，现价采集${market.status().enabled ? '每分钟运行' : '已关闭'}`);
   } else if (!config.live.configured && !config.live.configError) {
     logger?.log?.('[server] 未配置 ORZICE_API_TOKEN：自动采集未启用（不会发起外部请求）');
   } else if (config.live.configError) {
@@ -65,11 +68,12 @@ async function startServer({ config = loadConfig(), logger = console, schedulerO
     closed = true;
     if (scheduler) scheduler.stop();
     moligodScheduler.stop();
+    market.stop();
     await new Promise((resolve) => server.close(() => resolve()));
     closeDatabase(db);
   }
 
-  return { server, db, scheduler, moligodScheduler, config, port: actualPort, close };
+  return { server, db, scheduler, moligodScheduler, market, config, port: actualPort, close };
 }
 
 if (require.main === module) {

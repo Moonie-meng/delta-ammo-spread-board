@@ -8,6 +8,7 @@
   <title>三角洲行动 · 子弹价差榜</title>
   <link rel="icon" href="/favicon.svg" type="image/svg+xml">
   <link rel="stylesheet" href="/styles.css">
+  <link rel="stylesheet" href="/strategy.css">
 </head>
 <body>
   <a class="skip-link" href="#leaderboard">跳到排行榜</a>
@@ -27,8 +28,8 @@
           </svg>
         </div>
         <div class="brand-text">
-          <div class="eyebrow">DELTA FORCE <span>/</span> AMMO SPREAD BOARD</div>
-          <h1>三角洲行动 <span class="title-dot">·</span> 子弹价差榜</h1>
+          <div class="eyebrow">DELTA FORCE <span>/</span> AMMO MARKET</div>
+          <h1>三角洲行动 <span class="title-dot">·</span> 子弹行情</h1>
           <p class="tagline">周一至周五低价买入 <span>·</span> 周六周日高价卖出</p>
         </div>
       </div>
@@ -45,6 +46,10 @@
         </div>
       </div>
     </div>
+    <nav class="board-nav" aria-label="榜单切换">
+      <a href="/" id="spread-tab" aria-current="page">子弹价差榜</a>
+      <a href="/strategy" id="strategy-tab">子弹推荐榜</a>
+    </nav>
   </header>
 
   <main class="page-shell">
@@ -159,7 +164,7 @@
         <div class="panel-head">
           <div>
             <div class="section-kicker">RANKING</div>
-            <h2 id="leaderboard-title">价差排行榜</h2>
+            <h2 id="leaderboard-title">全天极值价差榜</h2>
           </div>
           <div class="panel-head-meta" id="leaderboard-meta">正在载入…</div>
         </div>
@@ -183,7 +188,7 @@
           <div class="empty-state" id="table-empty" hidden></div>
         </div>
         <div class="mobile-list" id="mobile-list" aria-label="排行榜手机列表"></div>
-        <div class="table-footnote" id="table-footnote">点击任意型号，在右侧查看适用枪械与每日最高价、最低价曲线。</div>
+        <div class="table-footnote" id="table-footnote">点击型号查看分时高低价、均价与适用枪械。</div>
       </section>
 
       <aside class="chart-panel" id="chart-panel" aria-labelledby="chart-title">
@@ -349,7 +354,7 @@
                 <div><dt>更新频率</dt><dd>上游现价约 1 分钟更新；本站服务端默认每 <strong>6 小时</strong>同步一次（<code>MOLIGOD_POLL_MINUTES=360</code>），单轮请求间隔 350ms 防限流。</dd></div>
                 <div><dt>价格含义</dt><dd><code>/api/market/history?interval=1d</code> 返回的每日 <code>max</code>/<code>min</code>（MOLIGOD 自身聚合口径，非本站采样，也不等同交易所官方全天逐笔极值）。抽样对比发现与原快照口径不一致，故完全分库存放。</dd></div>
                 <div><dt>展示授权</dt><dd>未提供公开 API 授权，<code>robots.txt</code> 对 <code>/api/</code> 声明 Disallow，且无跨域许可头；<strong>仅限本地个人参考</strong>，不可用于公网展示或商用。接口不含等级字段，等级筛选在此模式下置灰。</dd></div>
-                <div><dt>历史行情</dt><dd>1d 历史直接可拿约 40~45 个已完成自然日，无当日未完结数据混入；当前实测 60 款全部入榜（其中 9x19mm 7N30 仅 20 天数据，已特殊标注并按有效天数计算）。</dd></div>
+                <div><dt>历史行情</dt><dd>按型号请求最多 3650 天已结束日线，实际起始日取决于上游记录。推荐榜显示每款的历史范围及有效样本数。</dd></div>
               </dl>
             </article>
           </div>
@@ -375,6 +380,7 @@ HOST=127.0.0.1</code></pre>
   </div>
 
   <div class="toast-stack" id="toast-stack" aria-live="polite" aria-atomic="false"></div>
+  <script src="/intraday.js"></script>
   <script src="/app.js"></script>
 </body>
 </html>

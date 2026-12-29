@@ -5,7 +5,7 @@
  *
  * 数据来源：
  *  1) GET /api/market/ammo-choice-prices  （AES-256-GCM + gzip 编码的子弹列表与 object_id）
- *  2) GET /api/market/history?name=...&interval=1d&limit=45&lookup=name  （按天聚合 max/min，JSON）
+ *  2) GET /api/market/history?name=...&interval=1d&limit=3650&lookup=name  （按天聚合 max/min，JSON）
  *
  * 特点与边界：
  *  - 直接取数据源按天聚合的 max / min 作为每日最高价 / 每日最低价（非本站定时采样极值）。
@@ -71,7 +71,14 @@ function parseCurrentList(payload) {
     const name = String(raw.name ?? '').trim();
     if (!/^[A-Za-z0-9_-]{4,30}$/.test(id) || !name) continue;
     if (byId.has(id)) continue;
-    byId.set(id, { item_id: id, name });
+    const item = { item_id: id, name };
+    const price = Number(raw.price);
+    const timestamp = Number(raw.updated_at_ms) || Date.parse(raw.updated_at);
+    if (price > 0 && Number.isFinite(price) && Number.isSafeInteger(timestamp)) {
+      item.price = price;
+      item.timestamp = timestamp;
+    }
+    byId.set(id, item);
   }
   return [...byId.values()];
 }
@@ -193,10 +200,14 @@ class MoligodClient {
     return items;
   }
 
-  async fetchDailyHistory(name, limit = 45) {
+  async fetchDailyHistory(name, limit = 3650) {
+    return this.fetchHistory(name, '1d', limit);
+  }
+
+  async fetchHistory(name, interval, limit) {
     const qs = new URLSearchParams({
       name: String(name),
-      interval: '1d',
+      interval,
       limit: String(limit),
       lookup: 'name',
     });
@@ -205,7 +216,7 @@ class MoligodClient {
     try {
       json = await res.json();
     } catch {
-      throw new MoligodError('日线接口返回的不是合法 JSON', 'BAD_HISTORY_JSON');
+      throw new MoligodError('行情历史格式无效', 'BAD_HISTORY_JSON');
     }
     return json;
   }
@@ -259,7 +270,7 @@ async function collectMoligodOnce({
 }) {
   const pollMinutes = config.pollMinutes || 360;
   const requestGapMs = Number.isFinite(config.requestGapMs) ? config.requestGapMs : 350;
-  const historyLimit = config.historyLimit || 45;
+  const historyLimit = config.historyLimit || 3650;
   const sleep = sleepImpl || client?.sleepImpl || DEFAULT_SLEEP;
 
   const startedDate = now();
@@ -450,7 +461,7 @@ function createMoligodScheduler({
     pollMinutes: 360,
     manualCooldownSeconds: 60,
     requestGapMs: 350,
-    historyLimit: 45,
+    historyLimit: 3650,
     baseUrl: DEFAULT_BASE_URL,
     timeoutMs: 25000,
   };

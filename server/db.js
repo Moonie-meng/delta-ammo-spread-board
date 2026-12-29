@@ -46,6 +46,15 @@ CREATE TABLE IF NOT EXISTS daily_prices (
 );
 CREATE INDEX IF NOT EXISTS idx_daily_prices_ds_date ON daily_prices(dataset_key, date);
 
+CREATE TABLE IF NOT EXISTS market_quotes (
+  ts INTEGER NOT NULL,
+  item_id TEXT NOT NULL,
+  price REAL NOT NULL CHECK (price > 0),
+  window_date TEXT,
+  PRIMARY KEY(ts, item_id)
+) WITHOUT ROWID;
+CREATE INDEX IF NOT EXISTS idx_market_window ON market_quotes(window_date) WHERE window_date IS NOT NULL;
+
 CREATE TABLE IF NOT EXISTS live_ticks (
   id INTEGER PRIMARY KEY AUTOINCREMENT,
   item_id TEXT NOT NULL,

@@ -99,10 +99,11 @@ function loadConfig(env = null) {
     },
     moligod: {
       enabled: moligodEnabled,
+      quotesEnabled: String(sourceEnv.MOLIGOD_QUOTES_ENABLED ?? 'true').trim().toLowerCase() !== 'false',
       pollMinutes: moligodPollMinutes,
       manualCooldownSeconds: moligodManualCooldownSeconds,
       requestGapMs: moligodRequestGapMs,
-      historyLimit: 45,
+      historyLimit: 3650,
       baseUrl: moligodBaseUrl,
       timeoutMs: 25000,
     },

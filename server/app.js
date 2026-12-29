@@ -8,6 +8,8 @@ const { HttpError } = require('./errors');
 const { DATASET_KEYS, buildLeaderboard, getItemSeries, getDailyExport, getOverview } = require('./leaderboard');
 const { importCsvToDb, buildLeaderboardCsv, buildDailyCsv } = require('./csv');
 const { getWeaponsForAmmo, getAmmoWeaponsCatalog } = require('./ammo-weapons');
+const { buildStrategy } = require('./strategy');
+const { createIntraday } = require('./intraday');
 
 const MAX_CSV_BYTES = 8 * 1024 * 1024;
 
@@ -16,6 +18,10 @@ const STATIC_FILES = {
   '/index.html': ['index.html', 'text/html; charset=utf-8'],
   '/styles.css': ['styles.css', 'text/css; charset=utf-8'],
   '/app.js': ['app.js', 'text/javascript; charset=utf-8'],
+  '/strategy': ['strategy.html', 'text/html; charset=utf-8'],
+  '/strategy.js': ['strategy.js', 'text/javascript; charset=utf-8'],
+  '/intraday.js': ['intraday.js', 'text/javascript; charset=utf-8'],
+  '/strategy.css': ['strategy.css', 'text/css; charset=utf-8'],
   '/favicon.svg': ['favicon.svg', 'image/svg+xml'],
 };
 
@@ -210,10 +216,11 @@ function renderLoginPage({ error = '' } = {}) {
 </html>`;
 }
 
-function createRequestHandler({ db, config, scheduler = null, moligodScheduler = null, logger = console, now = () => new Date() }) {
+function createRequestHandler({ db, config, scheduler = null, moligodScheduler = null, market = null, logger = console, now = () => new Date() }) {
   const site = config.site || {};
   const sitePassword = String(config.sitePassword || '').trim();
   const loginAttempts = new Map();
+  const intraday = createIntraday(db, moligodScheduler?.client, now);
   const defaultDataset = site.defaultDataset || 'snapshot';
   const allowedDatasets = Array.isArray(site.enabledDatasets) ? site.enabledDatasets : null;
   const csvImportEnabled = site.enableCsvImport !== false;
@@ -340,6 +347,7 @@ function createRequestHandler({ db, config, scheduler = null, moligodScheduler =
       if (pathname === '/api/overview') {
         if (method !== 'GET') throw new HttpError(405, 'METHOD_NOT_ALLOWED', '仅支持 GET');
         const overview = getOverview(db, { scheduler, moligodScheduler, config, now: now() });
+        if (market) overview.market = market.status();
         sendJson(res, 200, overview);
         return;
       }
@@ -347,6 +355,26 @@ function createRequestHandler({ db, config, scheduler = null, moligodScheduler =
       if (pathname === '/api/ammo-weapons') {
         if (method !== 'GET') throw new HttpError(405, 'METHOD_NOT_ALLOWED', '仅支持 GET');
         sendJson(res, 200, getAmmoWeaponsCatalog());
+        return;
+      }
+
+      if (pathname === '/api/intraday') {
+        if (method !== 'GET') throw new HttpError(405, 'METHOD_NOT_ALLOWED', '仅支持 GET');
+        if (allowedDatasets && !allowedDatasets.includes('moligod')) {
+          throw new HttpError(404, 'DATASET_NOT_AVAILABLE', '分时数据源已停用');
+        }
+        const data = await intraday(url.searchParams.get('item'), url.searchParams.get('range'));
+        sendJson(res, 200, data);
+        return;
+      }
+
+      if (pathname === '/api/strategy') {
+        if (method !== 'GET') throw new HttpError(405, 'METHOD_NOT_ALLOWED', '仅支持 GET');
+        if (allowedDatasets && !allowedDatasets.includes('moligod')) {
+          throw new HttpError(404, 'DATASET_NOT_AVAILABLE', '日线数据源已停用');
+        }
+        const tax = url.searchParams.get('tax') ?? 13;
+        sendJson(res, 200, market ? market.board(tax, now()) : buildStrategy(db, tax, now()));
         return;
       }
 

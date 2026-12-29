@@ -1,0 +1,99 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>三角洲行动 · 子弹推荐榜</title>
+  <link rel="icon" href="/favicon.svg">
+  <link rel="stylesheet" href="/styles.css">
+  <link rel="stylesheet" href="/strategy.css">
+  <script defer src="/intraday.js"></script>
+  <script defer src="/strategy.js"></script>
+</head>
+<body class="strategy">
+  <header class="app-header">
+    <div class="header-pattern" aria-hidden="true"></div>
+    <div class="header-inner">
+      <div class="brand">
+        <div class="brand-mark" aria-hidden="true">
+          <svg viewBox="0 0 48 48" width="48" height="48" fill="none">
+            <rect x="1.5" y="1.5" width="45" height="45" rx="12" stroke="currentColor" stroke-opacity=".28" stroke-width="1.5"/>
+            <circle cx="24" cy="24" r="11.5" stroke="currentColor" stroke-width="1.8"/>
+            <circle cx="24" cy="24" r="4.2" fill="currentColor"/>
+            <path d="M24 5.5v8M24 34.5v8M5.5 24h8M34.5 24h8" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/>
+            <path d="M30.5 17.5 36 12" stroke="currentColor" stroke-width="2" stroke-linecap="round"/>
+            <path d="m33.5 10.5 4 4" stroke="currentColor" stroke-width="2" stroke-linecap="round"/>
+          </svg>
+        </div>
+        <div class="brand-text">
+          <div class="eyebrow">DELTA FORCE <span>/</span> AMMO MARKET</div>
+          <h1>三角洲行动 <span class="title-dot">·</span> 子弹行情</h1>
+          <p class="tagline" id="schedule">正在读取日线与最新报价…</p>
+        </div>
+      </div>
+      <div class="monitor">
+        <div><strong id="run-state">正在连接</strong><span id="countdown"></span></div>
+        <progress id="progress" max="1" value="0" aria-label="下一次自动采集"></progress>
+        <div id="last-poll"></div>
+      </div>
+    </div>
+    <nav class="board-nav" aria-label="榜单切换">
+      <a href="/" id="spread-tab">子弹价差榜</a>
+      <a href="/strategy" id="strategy-tab" aria-current="page">子弹推荐榜</a>
+    </nav>
+  </header>
+  <main class="page-shell">
+    <p id="status" role="status">正在读取行情…</p>
+    <div id="activity" aria-live="polite"></div>
+    <section class="watchlist">
+      <div class="watch-tools">
+        <div id="tabs" role="group" aria-label="选择范围">
+          <button type="button" data-view="rank">推荐榜 <b id="rank-count"></b></button>
+          <button type="button" data-view="signal">当前达标 <b id="signal-count"></b></button>
+          <button type="button" data-view="all">全部型号 <b id="all-count"></b></button>
+        </div>
+        <div class="plan-settings">
+          <input id="find" type="search" aria-label="搜索全部型号" placeholder="搜索全部型号或编号">
+          <select id="sort" aria-label="榜单排序">
+            <option value="margin">现价保守收益率 ↓</option>
+            <option value="limitProfit">按上限买净利 ↓</option>
+            <option value="stress">买贵卖低收益率 ↓</option>
+            <option value="loss">亏损周占比 ↑</option>
+          </select>
+          <label>税率 <input type="number" id="tax" min="0" max="80" step="0.01" value="13"> %</label>
+        </div>
+      </div>
+      <div id="plan" hidden>
+        <div class="guide"><span id="rule"></span><button id="open-help" type="button" aria-expanded="false" aria-controls="metric-help">指标说明</button></div>
+        <div id="metric-help" hidden>
+          <div><strong id="metric-title"></strong><span id="metric-text"></span><span id="metric-example"></span></div>
+          <button type="button" aria-label="关闭指标说明">×</button>
+        </div>
+        <div class="board-scroll">
+          <table id="ranks" aria-label="子弹推荐榜">
+            <thead><tr>
+              <th>总榜名次</th><th>子弹型号</th><th>近期走势</th>
+              <th>现价</th><th>买入上限</th><th>周末预测卖价</th>
+              <th><button data-sort="limitProfit">按上限买净利</button> <button type="button" class="metric-help" data-help="limitProfit" aria-controls="metric-help" aria-label="解释按上限买净利" aria-expanded="false">?</button></th>
+              <th><button data-sort="margin">现价保守收益率</button> <button type="button" class="metric-help" data-help="margin" aria-controls="metric-help" aria-label="解释现价保守收益率" aria-expanded="false">?</button></th>
+              <th><button data-sort="stress">买贵卖低收益率</button> <button type="button" class="metric-help" data-help="stress" aria-controls="metric-help" aria-label="解释买贵卖低收益率" aria-expanded="false">?</button></th>
+              <th><button data-sort="loss">亏损周</button> <button type="button" class="metric-help" data-help="loss" aria-controls="metric-help" aria-label="解释亏损周" aria-expanded="false">?</button></th><th>当前判断 <button type="button" class="metric-help" data-help="status" aria-controls="metric-help" aria-label="解释当前判断" aria-expanded="false">?</button></th>
+            </tr></thead>
+            <tbody id="choices"></tbody>
+          </table>
+          <p id="empty" hidden></p>
+        </div>
+        <div class="board-note" id="board-note"></div>
+      </div>
+    </section>
+    <article id="detail" aria-label="型号解析" hidden></article>
+    <details id="method">
+      <summary>榜单指标与买卖提示</summary>
+      <dl id="glossary"></dl>
+      <p>推荐型号排在前面，观望型号接着排。看好某一款时，先核对买入上限，再按自己的进货价试算盈亏。</p>
+      <p>历史模拟最多回看 56 天，参考非假期周一至周五 00:00–00:30 的买价和周末 15:00–17:00 的卖价。分时样本不足时用日线模拟，跳过周末调休上班的周次。</p>
+      <p>买卖信号全天更新。至少有 3 个连续样本，且最近 2 次报价都达标才触发。行情中断超过 5 分钟时暂停信号。</p>
+    </details>
+  </main>
+</body>
+</html>

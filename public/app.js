@@ -23,6 +23,7 @@
     selectedId: null,
     data: null,
     series: null,
+    strategy: new Map(),
     activeIndex: null,
     chartPinned: false,
     chartMeta: null,
@@ -188,6 +189,10 @@
       if (state.caliber) p.set('caliber', state.caliber);
       if (state.grade !== '') p.set('grade', state.grade);
       if (state.selectedId) p.set('item', state.selectedId);
+      const strategyParams = new URLSearchParams();
+      if (p.has('tax')) strategyParams.set('tax', p.get('tax'));
+      if (state.selectedId) strategyParams.set('item', state.selectedId);
+      $('#strategy-tab').href = '/strategy' + (strategyParams.size ? '?' + strategyParams : '');
       const qs = p.toString();
       history.replaceState(null, '', qs ? `${location.pathname}?${qs}` : location.pathname);
     } catch {
@@ -195,7 +200,28 @@
     }
   }
 
+  let lastStrategyKey = '';
+  async function refreshChartStrategy() {
+    const tax = state.taxEnabled ? state.taxRate : 0;
+    const key = [tax, datasetByKey('moligod')?.last_updated, state.overview?.market?.revision,
+      state.overview?.beijing_time?.slice(0, 16)].join('/');
+    if (lastStrategyKey === key) return;
+    lastStrategyKey = key;
+    try {
+      const board = await api('/api/strategy?tax=' + tax);
+      if (key !== lastStrategyKey) return;
+      const prev = state.strategy.get(state.selectedId);
+      state.strategy = new Map(board.items.map(row => [row.id, row]));
+      const current = state.strategy.get(state.selectedId);
+      if (state.series && state.data?.tax?.percent === tax && (!prev ||
+        prev.rank !== current?.rank || prev.flags.join() !== current?.flags.join())) renderChart();
+    } catch {
+      if (key === lastStrategyKey) lastStrategyKey = '';
+    }
+  }
+
   async function loadLeaderboard({ initial = false, keepSelection = true } = {}) {
+    refreshChartStrategy();
     const seq = ++state.loadingSeq;
     const workspace = $('#workspace');
     if (!initial) workspace.classList.add('is-loading');
@@ -290,6 +316,7 @@
       const prevMoligodAvailable = Boolean(prevMoligodDs && prevMoligodDs.available);
       const prevMoligodUpdated = prevMoligodDs ? prevMoligodDs.last_updated : null;
       state.overview = ov;
+      refreshChartStrategy();
       const nextMoligodDs = datasetByKey('moligod');
 
       if (state.openModalId === 'source-modal') {
@@ -310,6 +337,7 @@
         }
       }
     } catch (err) {
+      lastStrategyKey = '';
       if (!silent) showToast(err.message || '刷新自动更新状态失败', 'error');
     } finally {
       state.overviewLoading = false;
@@ -747,8 +775,10 @@
     const scale = niceScale(dataMin, dataMax, 6);
     const yOf = (v) => PLOT.top + ((scale.max - v) / (scale.max - scale.min)) * PLOT.height;
 
+    const flags = state.strategy.get(item.id)?.flags || [];
     const enriched = points.map((p, i) => ({
       ...p,
+      unusual: flags.includes(p.date),
       x: xs[i],
       yHigh: p.high !== null ? yOf(p.high) : null,
       yLow: p.low !== null ? yOf(p.low) : null,
@@ -806,6 +836,9 @@
     const hollow = [];
     const solid = [];
     for (const p of enriched) {
+      if (p.unusual) {
+        parts.push(`<line class="unusual-day" x1="${p.x}" x2="${p.x}" y1="${PLOT.top}" y2="${PLOT.top + PLOT.height}" stroke="#94519b" stroke-width="1.8" stroke-dasharray="5 4"/>`);
+      }
       if (p.yHigh !== null) {
         const isSolid = p.is_weekend;
         const target = isSolid ? solid : hollow;
@@ -849,7 +882,7 @@
     return `${head}
       <div class="tt-row"><span class="tt-label"><i class="tt-dot ${highDotCls} high"></i>${esc(highName)}</span><span class="tt-val">${fmtRawPrice(p.high)}</span>${highTag}</div>
       <div class="tt-row"><span class="tt-label"><i class="tt-dot ${lowDotCls} low"></i>${esc(lowName)}</span><span class="tt-val">${fmtRawPrice(p.low)}</span>${lowTag}</div>
-      <div class="tt-foot">${esc(foot)}</div>`;
+      <div class="tt-foot">${p.unusual ? '异常波动日 · ' : ''}${esc(foot)}</div>`;
   }
 
   function positionTooltip(tip, index) {
@@ -1009,6 +1042,7 @@
           <span class="legend-item"><i class="legend-dot solid"></i>实心点：参与计算</span>
           <span class="legend-item"><i class="legend-dot hollow"></i>空心点：不参与</span>
           <span class="legend-item"><i class="legend-band"></i>周末</span>
+          ${built.meta.points.some(p => p.unusual) ? '<span class="legend-item" style="color:#853c8c">紫虚线 · 近 14 天异常波动</span>' : ''}
         </div>
         <div class="chart-wrap" id="chart-wrap">
           ${built.svg}
@@ -1079,7 +1113,13 @@
       </div>`;
     }
 
-    $('#chart-content').innerHTML = `${head}${kpis}${warning}${weaponsBlock}${chartBlock}${calcBlock}`;
+    const strategy = state.strategy.get(item.id);
+    const verdict = strategy ? '总榜第 ' + strategy.rank + ' 名 · ' +
+      (strategy.live.qualified ? '推荐' : '观望') : '周末预测';
+    const analysis = `<a class="strategy-link" href="/strategy?tax=${taxPctStr}&amp;item=${encodeURIComponent(item.id)}">${esc(verdict)}　查看预测与逐周盈亏 →</a>`;
+    const intraday = state.dataset === 'moligod'
+      ? `<price-timeline item="${escAttr(item.id)}"></price-timeline>` : '';
+    $('#chart-content').innerHTML = `${head}${analysis}${intraday}${kpis}${warning}${weaponsBlock}${chartBlock}${calcBlock}`;
   }
 
   // ── 自动更新与口径弹窗 ───────────────────────────────────
@@ -1470,6 +1510,9 @@
     }
 
     await loadLeaderboard({ initial: true, keepSelection: true });
+    document.addEventListener('visibilitychange', () => {
+      if (!document.hidden) refreshOverview();
+    });
 
     // 定时检查后台自动同步状态；发现新日线入库时自动刷新榜单与曲线
     setInterval(() => {
