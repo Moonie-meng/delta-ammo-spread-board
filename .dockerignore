@@ -1,0 +1,11 @@
+.research/
+.workbuddy-ai/
+node_modules/
+tests/
+data/app.db
+data/app.db-shm
+data/app.db-wal
+.env
+*.log
+.git/
+.gitignore

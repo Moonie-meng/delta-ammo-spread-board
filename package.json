@@ -1,0 +1,19 @@
+{
+  "name": "delta-ammo-spread-board",
+  "version": "1.0.0",
+  "private": true,
+  "description": "三角洲行动 · 子弹价差榜：基于每日自动更新的最高/最低日线，计算工作日买入、周末卖出价差（默认估算 13% 交易税）。",
+  "main": "server/index.js",
+  "engines": {
+    "node": ">=22.5.0"
+  },
+  "scripts": {
+    "start": "node --disable-warning=ExperimentalWarning server/index.js",
+    "dev": "node --disable-warning=ExperimentalWarning --watch server/index.js",
+    "seed": "node --disable-warning=ExperimentalWarning scripts/seed-snapshot.js",
+    "collect": "node --disable-warning=ExperimentalWarning scripts/collect-once.js",
+    "collect:moligod": "node --disable-warning=ExperimentalWarning scripts/collect-moligod.js",
+    "reset:csv": "node --disable-warning=ExperimentalWarning scripts/reset-csv.js",
+    "test": "node --disable-warning=ExperimentalWarning --test tests/*.test.js"
+  }
+}

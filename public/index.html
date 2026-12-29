@@ -1,0 +1,380 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#101c25">
+  <meta name="description" content="三角洲行动子弹价差榜：基于自动更新的每日最高/最低日线，按周一至周五最低价均值与周末最高价均值计算价差，默认估算 13% 交易税，支持搜索、时间区间、交互曲线与 CSV 导出。">
+  <title>三角洲行动 · 子弹价差榜</title>
+  <link rel="icon" href="/favicon.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="/styles.css">
+</head>
+<body>
+  <a class="skip-link" href="#leaderboard">跳到排行榜</a>
+
+  <header class="app-header">
+    <div class="header-pattern" aria-hidden="true"></div>
+    <div class="header-inner">
+      <div class="brand">
+        <div class="brand-mark" aria-hidden="true">
+          <svg viewBox="0 0 48 48" width="48" height="48" fill="none">
+            <rect x="1.5" y="1.5" width="45" height="45" rx="12" stroke="currentColor" stroke-opacity=".28" stroke-width="1.5"/>
+            <circle cx="24" cy="24" r="11.5" stroke="currentColor" stroke-width="1.8"/>
+            <circle cx="24" cy="24" r="4.2" fill="currentColor"/>
+            <path d="M24 5.5v8M24 34.5v8M5.5 24h8M34.5 24h8" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/>
+            <path d="M30.5 17.5 36 12" stroke="currentColor" stroke-width="2" stroke-linecap="round"/>
+            <path d="m33.5 10.5 4 4" stroke="currentColor" stroke-width="2" stroke-linecap="round"/>
+          </svg>
+        </div>
+        <div class="brand-text">
+          <div class="eyebrow">DELTA FORCE <span>/</span> AMMO SPREAD BOARD</div>
+          <h1>三角洲行动 <span class="title-dot">·</span> 子弹价差榜</h1>
+          <p class="tagline">周一至周五低价买入 <span>·</span> 周六周日高价卖出</p>
+        </div>
+      </div>
+      <div class="header-side">
+        <div class="mode-pill" id="header-mode-pill" data-mode="moligod">
+          <span class="mode-dot"></span>
+          <span id="header-mode-text">每日日线 · 自动更新</span>
+        </div>
+        <div class="header-actions">
+          <button class="btn btn-ghost-light" id="btn-open-source" type="button">
+            <svg viewBox="0 0 20 20" width="15" height="15" fill="none" aria-hidden="true"><circle cx="10" cy="10" r="7.2" stroke="currentColor" stroke-width="1.6"/><path d="M10 9.2v4.3M10 6.3v.2" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg>
+            自动更新与口径
+          </button>
+        </div>
+      </div>
+    </div>
+  </header>
+
+  <main class="page-shell">
+    <!-- 统计概况 -->
+    <section class="status-strip" aria-label="当前统计概况">
+      <div class="stat-cell stat-source">
+        <div class="stat-label">行情来源</div>
+        <div class="stat-value" id="stat-source-name">—</div>
+        <div class="stat-sub" id="stat-source-sub">—</div>
+      </div>
+      <div class="stat-cell stat-period">
+        <div class="stat-label">统计起止日期</div>
+        <div class="stat-value stat-value-date" id="stat-period">—</div>
+        <div class="stat-sub" id="stat-period-sub">—</div>
+      </div>
+      <div class="stat-cell">
+        <div class="stat-label">最后更新时间</div>
+        <div class="stat-value stat-value-date" id="stat-updated">—</div>
+        <div class="stat-sub" id="stat-updated-sub">—</div>
+      </div>
+      <div class="stat-cell stat-number">
+        <div class="stat-label">已排名</div>
+        <div class="stat-value"><span id="stat-ranked">—</span><small>款</small></div>
+        <div class="stat-sub" id="stat-ranked-sub">完整数据入榜</div>
+      </div>
+      <a class="stat-cell stat-number stat-link" href="#missing-section" aria-label="查看未纳入排名的型号">
+        <div class="stat-label">缺数据</div>
+        <div class="stat-value"><span id="stat-missing">—</span><small>款</small></div>
+        <div class="stat-sub" id="stat-missing-sub">未纳入排名 ↓</div>
+      </a>
+    </section>
+
+    <!-- 数据源、搜索与筛选 -->
+    <section class="control-card" id="control-card" aria-label="筛选与排序">
+      <div class="control-row control-row-top">
+        <div class="source-daily-label">
+          <strong>每日最高价 / 最低价日线</strong>
+          <span>服务端后台定时自动同步，每天自动更新，无需手动操作</span>
+        </div>
+        <div class="source-nature" id="source-nature-badge">每日日线 · 自动更新</div>
+      </div>
+      <div class="control-row control-row-main">
+        <label class="search-box" for="search-input">
+          <svg viewBox="0 0 20 20" width="17" height="17" fill="none" aria-hidden="true"><circle cx="8.8" cy="8.8" r="5.3" stroke="currentColor" stroke-width="1.7"/><path d="m13 13 3.7 3.7" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/></svg>
+          <input id="search-input" type="search" placeholder="搜索型号或物品编号，如 .50 AE、614" autocomplete="off" spellcheck="false" maxlength="80">
+          <button class="search-clear" id="search-clear" type="button" aria-label="清空搜索" hidden>×</button>
+        </label>
+        <div class="segmented" id="period-seg" role="group" aria-label="统计区间">
+          <button type="button" data-preset="7">近 7 天</button>
+          <button type="button" data-preset="14">近 14 天</button>
+          <button type="button" data-preset="30">近 30 天</button>
+          <button type="button" data-preset="custom">自定义</button>
+        </div>
+        <div class="segmented sort-seg" id="sort-seg" role="group" aria-label="排序方式">
+          <button type="button" data-sort="rate">价差率 <span class="sort-arrow">↓</span></button>
+          <button type="button" data-sort="diff">每发均价差 <span class="sort-arrow">↓</span></button>
+        </div>
+        <div class="tax-control" id="tax-control" title="卖方交易税估算：上架保证金约 3% + 成交手续费约 10%，默认合计 13%；可在 0~80% 之间修改">
+          <label class="tax-check" for="tax-enabled">
+            <input type="checkbox" id="tax-enabled" checked>
+            <span>扣交易税</span>
+          </label>
+          <label class="tax-rate-box" for="tax-rate-input">
+            <input type="number" id="tax-rate-input" min="0" max="80" step="0.5" value="13" inputmode="decimal" aria-label="交易综合扣税率百分比">
+            <span>%</span>
+          </label>
+        </div>
+      </div>
+      <div class="custom-range" id="custom-range" hidden>
+        <div class="custom-range-fields">
+          <label for="start-date">开始日期</label>
+          <input type="date" id="start-date">
+          <span class="range-arrow" aria-hidden="true">→</span>
+          <label for="end-date">结束日期</label>
+          <input type="date" id="end-date">
+          <button class="btn btn-dark btn-sm" id="btn-apply-range" type="button">应用区间</button>
+        </div>
+        <div class="range-hint" id="range-hint"></div>
+      </div>
+      <div class="control-row control-row-sub">
+        <div class="filter-group" id="meta-filters">
+          <label class="select-wrap" for="caliber-filter"><span>口径</span>
+            <select id="caliber-filter" disabled><option value="">全部口径</option></select>
+          </label>
+          <label class="select-wrap" for="grade-filter"><span>等级</span>
+            <select id="grade-filter" disabled><option value="">全部等级</option></select>
+          </label>
+          <span class="filter-note" id="filter-note">当前数据源未提供口径/等级</span>
+        </div>
+        <div class="export-group">
+          <a class="btn btn-outline btn-sm" id="export-leaderboard" href="#" download>
+            <svg viewBox="0 0 20 20" width="14" height="14" fill="none" aria-hidden="true"><path d="M10 3.5v8.2M6.8 8.7 10 12l3.2-3.3M4 15.8h12" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/></svg>
+            导出排行榜 CSV
+          </a>
+          <a class="btn btn-outline btn-sm" id="export-daily" href="#" download>
+            <svg viewBox="0 0 20 20" width="14" height="14" fill="none" aria-hidden="true"><path d="M10 3.5v8.2M6.8 8.7 10 12l3.2-3.3M4 15.8h12" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/></svg>
+            导出每日行情 CSV
+          </a>
+        </div>
+      </div>
+    </section>
+
+    <!-- 口径提示 -->
+    <div class="notice-strip" role="note">
+      <span class="notice-mark" aria-hidden="true">!</span>
+      <p id="notice-text">按星期几分组，每个自然日只取一个价格；周一至周五一律按星期判断，不考虑节假日调休。<strong>默认按 13% 综合交易税估算税后到手。</strong></p>
+    </div>
+
+    <!-- 排行榜 + 曲线 -->
+    <div class="workspace" id="workspace">
+      <section class="leaderboard-panel" id="leaderboard" aria-labelledby="leaderboard-title">
+        <div class="panel-head">
+          <div>
+            <div class="section-kicker">RANKING</div>
+            <h2 id="leaderboard-title">价差排行榜</h2>
+          </div>
+          <div class="panel-head-meta" id="leaderboard-meta">正在载入…</div>
+        </div>
+        <div class="partial-notice" id="partial-notice" hidden></div>
+        <div class="table-card" id="table-card">
+          <div class="table-scroll" id="table-scroll">
+            <table class="rank-table" id="rank-table">
+              <colgroup>
+                <col class="col-rank"><col><col class="col-low"><col class="col-high"><col class="col-diff"><col class="col-rate">
+              </colgroup>
+              <thead id="rank-thead"></thead>
+              <tbody id="rank-tbody">
+                <tr class="skeleton-row"><td colspan="6"><span class="skeleton-line"></span></td></tr>
+                <tr class="skeleton-row"><td colspan="6"><span class="skeleton-line"></span></td></tr>
+                <tr class="skeleton-row"><td colspan="6"><span class="skeleton-line"></span></td></tr>
+                <tr class="skeleton-row"><td colspan="6"><span class="skeleton-line"></span></td></tr>
+                <tr class="skeleton-row"><td colspan="6"><span class="skeleton-line"></span></td></tr>
+              </tbody>
+            </table>
+          </div>
+          <div class="empty-state" id="table-empty" hidden></div>
+        </div>
+        <div class="mobile-list" id="mobile-list" aria-label="排行榜手机列表"></div>
+        <div class="table-footnote" id="table-footnote">点击任意型号，在右侧查看适用枪械与每日最高价、最低价曲线。</div>
+      </section>
+
+      <aside class="chart-panel" id="chart-panel" aria-labelledby="chart-title">
+        <div class="chart-card" id="chart-card">
+          <div id="chart-content" aria-live="polite">
+            <div class="chart-skeleton">
+              <span class="skeleton-line w40"></span>
+              <span class="skeleton-line w70 tall"></span>
+              <span class="skeleton-block"></span>
+              <span class="skeleton-line w50"></span>
+            </div>
+          </div>
+        </div>
+      </aside>
+    </div>
+
+    <!-- 缺失数据 -->
+    <section class="missing-panel" id="missing-section" aria-labelledby="missing-title">
+      <div class="panel-head">
+        <div>
+          <div class="section-kicker">EXCLUDED</div>
+          <h2 id="missing-title">未纳入排名 <span class="count-badge" id="missing-count-badge">—</span></h2>
+        </div>
+        <div class="panel-head-meta" id="missing-meta">完全无记录、缺整组无法计算 A/B 或 B = 0 的型号单独列出</div>
+      </div>
+      <p class="missing-desc">仅完全无记录、周末组或工作日组整组无有效价格导致算不出 A/B、或 B = 0 的型号列在此处；不足窗口天数（如少于 30 天）但两组都有有效价格的型号已进榜并用「仅 N 天数据」标注。缺失价格绝不用 0 填充，点击仍可查看已有记录。</p>
+      <div class="missing-grid" id="missing-grid"></div>
+      <div class="empty-state small" id="missing-empty" hidden></div>
+    </section>
+
+    <!-- 计算方法 -->
+    <section class="method-panel" aria-labelledby="method-title">
+      <div class="method-head">
+        <div>
+          <div class="section-kicker">METHODOLOGY</div>
+          <h2 id="method-title">计算口径</h2>
+        </div>
+        <p>原始精度计算与排序，页面显示两位小数；周末天数按实际日期动态计算。</p>
+      </div>
+      <div class="formula-grid">
+        <div class="formula-card">
+          <div class="formula-symbol high">A</div>
+          <div>
+            <h3>周末高价均值</h3>
+            <p>统计期内所有周六、周日的<strong>每日最高价</strong>之和 ÷ 实际有效周末天数（满窗口时即区间内周末天数）</p>
+          </div>
+        </div>
+        <div class="formula-card">
+          <div class="formula-symbol low">B</div>
+          <div>
+            <h3>工作日低价均值</h3>
+            <p>统计期内所有周一至周五的<strong>每日最低价</strong>之和 ÷ 实际有效工作日天数（满窗口时即区间内工作日天数）</p>
+          </div>
+        </div>
+        <div class="formula-card">
+          <div class="formula-symbol diff">Δ</div>
+          <div>
+            <h3>每发均价差</h3>
+            <p><strong>A − B</strong>，单位为哈夫币 / 发；默认按价差率排序，可切换为按此列排序</p>
+          </div>
+        </div>
+        <div class="formula-card">
+          <div class="formula-symbol rate">%</div>
+          <div>
+            <h3>价差率 / 净价差率</h3>
+            <p>毛价差率 <strong>(A − B) ÷ B × 100%</strong>；扣税净价差率 <strong>(A′ − B) ÷ B × 100%</strong></p>
+          </div>
+        </div>
+      </div>
+      <div class="tax-method-box">
+        <strong>交易税怎么算（默认扣 13%）：</strong>卖方在交易行上架先扣约 3% 保证金（卖不掉也不退），成交再扣约 10% 手续费，合计约 13%。所以周末标价为 A 时，<strong>每发税后到手 A′ = A × (1 − 13%) = A × 0.87</strong>；买入成本 B 不另扣税。<strong>每发净价差 = A′ − B</strong>，<strong>净价差率 = (A′ − B) ÷ B × 100%</strong>。当毛价差率低于约 14.94%（13% ÷ 87%）时，一次卖出即不够本。此估算假设挂单一次售出且价格未偏离系统参考价；流拍重挂的保证金损耗、惩罚费率以及挂高价未成交的回落风险都未计入，也未逐周配对买卖日期。游戏内实际上架页「预期收入」与扣点可能有差异，可在上方修改扣税率或关闭扣税查看原毛价差。
+      </div>
+      <ul class="method-notes">
+        <li><strong>不是挑极值：</strong>严格按星期几分组，每个自然日只取一个价格；不把价格排序后挑最高的 8 天与最低的 22 天。</li>
+        <li><strong>动态分母：</strong>不同 30 天窗口的周末天数可能为 8、9 或 10 天，分母按有效日期动态计算；不考虑节假日调休。</li>
+        <li><strong>交易税口径：</strong>页面默认开启「扣交易税 13%」，按净价差率排名；原周末高价 A、工作日低价 B、原毛价差率仍保留在数据与 CSV 对照列中。也可随时取消勾选回到未扣税毛价差口径。</li>
+        <li><strong>不足窗口也收录：</strong>不足 30 天但周末组与工作日组各有至少 1 天有效价格即入榜，特殊标注「仅 N/窗口 天数据」；A、B 分母分别为实际有效周末高价天数与有效工作日低价天数。仅完全无记录、缺整组无法计算 A/B 或 B = 0 才列入「未纳入排名」。缺失、空白、0、负数均视为无效，绝不补 0。</li>
+        <li><strong>日线口径与自动更新：</strong>每日最高价 / 最低价直接来自上游按天聚合结果（非本站定时采样极值），只收录已完结的自然日，默认取最近 30 个完整自然日（截止北京时间昨日）。服务端按计划后台自动同步（默认每 6 小时一次），页面每 30 秒检查一次是否有新数据，有新日线会自动刷新榜单。</li>
+      </ul>
+    </section>
+  </main>
+
+  <footer class="app-footer">
+    <div>
+      <strong>三角洲行动 · 子弹价差榜</strong>
+      <span>日线来自 MOLIGOD 按天聚合数据（每日最高 / 最低），由服务端自动定时同步；仅限本地个人参考，请勿用于公开展示或商用。</span>
+    </div>
+    <div class="footer-meta">单位：哈夫币 / 发 · 北京时间（UTC+8）划分自然日 · 本工具与游戏官方无关</div>
+  </footer>
+
+  <!-- 自动更新与口径弹窗 -->
+  <div class="modal-backdrop" id="source-modal" hidden>
+    <div class="modal modal-wide" role="dialog" aria-modal="true" aria-labelledby="source-modal-title">
+      <div class="modal-head">
+        <div>
+          <div class="section-kicker">AUTO DAILY SYNC</div>
+          <h2 id="source-modal-title">自动更新与计算口径</h2>
+        </div>
+        <button class="modal-close" type="button" data-close-modal aria-label="关闭">×</button>
+      </div>
+      <div class="modal-body">
+        <div id="source-status-area"></div>
+
+        <section class="research-section">
+          <div class="research-title-row">
+            <h3>公开数据源核查</h3>
+            <span class="research-date">核查日期：2026-12-29（北京时间）</span>
+          </div>
+          <div class="research-conclusion">
+            <strong>当前方案：</strong>本站仅使用 <strong>MOLIGOD 按天聚合的每日最高 / 最低日线</strong>（免 Token、无需手动导入，服务端默认每 6 小时自动同步一次，保证每天自动更新）。历史快照、CSV 导入与 Orzice 定时采样已停用。MOLIGOD 未提供公开展示授权，仅限本地个人参考。以下公开数据源核查记录保留作背景参考。
+          </div>
+          <div class="research-grid">
+            <article class="research-card">
+              <div class="research-card-head">
+                <h4>GitHub · Orzice/DeltaForcePrice</h4>
+                <span class="chip chip-danger">已停更</span>
+              </div>
+              <a href="https://github.com/Orzice/DeltaForcePrice" target="_blank" rel="noopener noreferrer">github.com/Orzice/DeltaForcePrice ↗</a>
+              <dl>
+                <div><dt>可用性</dt><dd>仓库可访问；README 公告自 2026-01-11 起停止更新。实测 price.json 最后数据时间为 2026-01-10 23:19（北京时间）。</dd></div>
+                <div><dt>更新频率</dt><dd>停更前每 10 分钟推送一次 price.json；现已停止，不能作为现价来源。</dd></div>
+                <div><dt>价格含义</dt><dd>README 称数据来自游戏内交易行真实数据（非官方小程序 API）；字段 price 仅标注“价格”，未细分成交价/最低在售价。</dd></div>
+                <div><dt>展示授权</dt><dd>仓库无 LICENSE 文件，README 未给出网站展示或商业使用许可，不宜直接用于展示；需联系作者授权。</dd></div>
+                <div><dt>历史行情</dt><dd>仅最新快照数组（1246 条、43 个分类），不提供历史序列。</dd></div>
+              </dl>
+            </article>
+            <article class="research-card">
+              <div class="research-card-head">
+                <h4>Orzice 开放平台 API</h4>
+                <span class="chip chip-ok">可用 · 需 Token</span>
+              </div>
+              <a href="https://orzice.com/work/api_docs" target="_blank" rel="noopener noreferrer">orzice.com/work/api_docs ↗</a>
+              <dl>
+                <div><dt>可用性</dt><dd>文档可访问，llms.txt 最后更新 2026-12-21（38 个接口）。无 Token 实测请求 <code>/workApi/v1/sjz_api/item_price_all</code> 返回 HTTP 404 空响应；需在控制台开通服务获取 32 位 Token，item_price_all / item_info_all 每次固定扣 20 次资源。</dd></div>
+                <div><dt>更新频率</dt><dd>价格类接口标注高频 1 分钟 / 中频 5 分钟 / 低频 10 分钟；文档建议 5~10 分钟同步一次并本地缓存，不要轮询。</dd></div>
+                <div><dt>价格含义</dt><dd>item_price_all 的 price 为当前价格（最低在售价）；不是全天最高/最低成交价。因此定时采样只能标为“采样最高价 / 采样最低价”。</dd></div>
+                <div><dt>展示授权</dt><dd>开放平台提供 API 调用与商业授权，需开通对应服务并遵守计费、缓存约定；Token 只保存在服务端环境变量，不进入前端。</dd></div>
+                <div><dt>历史行情</dt><dd>提供单物品历史曲线：/day 支持 7 / 30 / 45 天（含每日最高/最低），/minute 最近 24 小时，/hour 最近 72 小时（另有 16 小时预测，仅参考）。</dd></div>
+              </dl>
+            </article>
+            <article class="research-card">
+              <div class="research-card-head">
+                <h4>Orzice 子弹实时价格页</h4>
+                <span class="chip chip-warn">页面需登录</span>
+              </div>
+              <a href="https://orzice.com/v/ammo" target="_blank" rel="noopener noreferrer">orzice.com/v/ammo ↗</a>
+              <dl>
+                <div><dt>可用性</dt><dd>页面可访问，支持口径/等级筛选；实时价格区域提示“登录查看价格”，未登录不能读取完整实时数据。本系统不抓取网页、不绕过登录。</dd></div>
+                <div><dt>更新频率</dt><dd>页面本身未承诺抓取频率；对应的开放平台 API 文档标注价格类 1 / 5 / 10 分钟更新。</dd></div>
+                <div><dt>价格含义</dt><dd>交易行实时价格展示；对应 item_price_all.price（当前最低在售价）。</dd></div>
+                <div><dt>展示授权</dt><dd>页脚声明欢迎转载并注明来源“三角洲小涛查”；数据 API 调用与商业授权需通过开放平台开通服务，游戏图片素材版权归腾讯公司所有。</dd></div>
+                <div><dt>历史行情</dt><dd>详情页提供 24h / 72h / 30 天 / 45 天曲线；对应 API 的 /minute、/hour、/day。</dd></div>
+              </dl>
+            </article>
+            <article class="research-card">
+              <div class="research-card-head">
+                <h4>MOLIGOD 攻略数据站（本地自用日线）</h4>
+                <span class="chip chip-warn">免 Token · 未授权公开展示</span>
+              </div>
+              <a href="https://moligod.com/" target="_blank" rel="noopener noreferrer">moligod.com ↗</a>
+              <dl>
+                <div><dt>可用性</dt><dd>实测可访问；监控约 60 款子弹，现价列表免登录（响应体 AES-GCM+gzip 编码），按天历史接口直接返回 JSON。</dd></div>
+                <div><dt>更新频率</dt><dd>上游现价约 1 分钟更新；本站服务端默认每 <strong>6 小时</strong>同步一次（<code>MOLIGOD_POLL_MINUTES=360</code>），单轮请求间隔 350ms 防限流。</dd></div>
+                <div><dt>价格含义</dt><dd><code>/api/market/history?interval=1d</code> 返回的每日 <code>max</code>/<code>min</code>（MOLIGOD 自身聚合口径，非本站采样，也不等同交易所官方全天逐笔极值）。抽样对比发现与原快照口径不一致，故完全分库存放。</dd></div>
+                <div><dt>展示授权</dt><dd>未提供公开 API 授权，<code>robots.txt</code> 对 <code>/api/</code> 声明 Disallow，且无跨域许可头；<strong>仅限本地个人参考</strong>，不可用于公网展示或商用。接口不含等级字段，等级筛选在此模式下置灰。</dd></div>
+                <div><dt>历史行情</dt><dd>1d 历史直接可拿约 40~45 个已完成自然日，无当日未完结数据混入；当前实测 60 款全部入榜（其中 9x19mm 7N30 仅 20 天数据，已特殊标注并按有效天数计算）。</dd></div>
+              </dl>
+            </article>
+          </div>
+        </section>
+
+        <section class="config-section">
+          <h3>日线自动更新机制（无需任何手动操作）</h3>
+          <ol>
+            <li><strong>无需 Token、无需导入、无需点按钮：</strong>服务启动后由服务端后台定时任务自动拉取 MOLIGOD 日线；只写入已结束的完整自然日，不会用未完结的当日数据参与排名。</li>
+            <li><strong>默认每 6 小时同步一次（每天最多 4 次，保证每天至少更新一次）：</strong>跨天后的第一轮同步会自动把新的完整自然日并入日线库，默认 30 天窗口的截止日也会自动顺延到最新完整日。</li>
+            <li><strong>重启 / 开机自动补拉：</strong>服务重启时会读取上次成功同步时间，若已超过 6 小时（或从未成功同步），启动后约 2.5 秒自动补拉；若不足 6 小时，按剩余时间继续倒计时，不会重复空跑。</li>
+            <li><strong>页面自动刷新：</strong>前端每 30 秒检查一次同步状态，发现日线更新后自动重算并刷新排行榜与曲线（保持你当前选中的型号）。同步间隔可在 <code>.env</code> 中通过 <code>MOLIGOD_POLL_MINUTES</code> 调整（范围 30 ~ 1440 分钟）。</li>
+          </ol>
+          <pre class="env-block"><code># .env（可选；默认即可每天自动更新，无需配置）
+MOLIGOD_ENABLED=true
+MOLIGOD_POLL_MINUTES=360
+MOLIGOD_REQUEST_GAP_MS=350
+PORT=3000
+HOST=127.0.0.1</code></pre>
+        </section>
+      </div>
+    </div>
+  </div>
+
+  <div class="toast-stack" id="toast-stack" aria-live="polite" aria-atomic="false"></div>
+  <script src="/app.js"></script>
+</body>
+</html>

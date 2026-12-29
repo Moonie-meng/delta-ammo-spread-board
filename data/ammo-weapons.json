@@ -1,0 +1,1286 @@
+{
+  "updated_at": "2026-12-29",
+  "source_note": "按《三角洲行动》S12 赛季公开武器资料（69 把枪械的口径参数与适配弹药列表）整理，并结合 2026 年 12 月公开攻略交叉核对 S12 特种弹与 AR57/G3/M1911/RM277 等条目；游戏版本更新后请以游戏内弹药详情的「适用武器」为准。",
+  "by_id": {
+    "37280400003": {
+      "name": ".300 BLK TIV",
+      "caliber": ".300 BLK",
+      "note": "S12 引爆弹（4 级穿透），限 .300 BLK 枪械",
+      "weapons": [
+        {
+          "name": "K437",
+          "category": "步枪"
+        },
+        {
+          "name": "MCX LT",
+          "category": "步枪"
+        }
+      ]
+    },
+    "37280500003": {
+      "name": ".300 BLK TTV",
+      "caliber": ".300 BLK",
+      "note": "S12 引爆弹（5 级穿透），限 .300 BLK 枪械",
+      "weapons": [
+        {
+          "name": "K437",
+          "category": "步枪"
+        },
+        {
+          "name": "MCX LT",
+          "category": "步枪"
+        }
+      ]
+    },
+    "37220000001": {
+      "name": ".357 Magnum 9号霰射\"鼠弹\"",
+      "caliber": ".357 Magnum",
+      "note": "",
+      "weapons": [
+        {
+          "name": ".357左轮",
+          "category": "手枪"
+        }
+      ]
+    },
+    "37220400001": {
+      "name": ".357 Magnum FMJ",
+      "caliber": ".357 Magnum",
+      "note": "",
+      "weapons": [
+        {
+          "name": ".357左轮",
+          "category": "手枪"
+        }
+      ]
+    },
+    "37220300001": {
+      "name": ".357 Magnum JHP",
+      "caliber": ".357 Magnum",
+      "note": "",
+      "weapons": [
+        {
+          "name": ".357左轮",
+          "category": "手枪"
+        }
+      ]
+    },
+    "37190400001": {
+      "name": ".45 ACP AP",
+      "caliber": ".45 ACP",
+      "note": "",
+      "weapons": [
+        {
+          "name": "汤姆逊",
+          "category": "冲锋枪"
+        },
+        {
+          "name": "SMG-45",
+          "category": "冲锋枪"
+        },
+        {
+          "name": "Vector",
+          "category": "冲锋枪"
+        },
+        {
+          "name": "M1911",
+          "category": "手枪"
+        }
+      ]
+    },
+    "37190300001": {
+      "name": ".45 ACP FMJ",
+      "caliber": ".45 ACP",
+      "note": "",
+      "weapons": [
+        {
+          "name": "汤姆逊",
+          "category": "冲锋枪"
+        },
+        {
+          "name": "SMG-45",
+          "category": "冲锋枪"
+        },
+        {
+          "name": "Vector",
+          "category": "冲锋枪"
+        },
+        {
+          "name": "M1911",
+          "category": "手枪"
+        }
+      ]
+    },
+    "37230400001": {
+      "name": ".50 AE FMJ",
+      "caliber": ".50 AE",
+      "note": "",
+      "weapons": [
+        {
+          "name": "沙漠之鹰",
+          "category": "手枪"
+        }
+      ]
+    },
+    "37230300001": {
+      "name": ".50 AE JHP",
+      "caliber": ".50 AE",
+      "note": "",
+      "weapons": [
+        {
+          "name": "沙漠之鹰",
+          "category": "手枪"
+        }
+      ]
+    },
+    "37250300001": {
+      "name": "12 Gauge 箭形弹",
+      "caliber": "12 Gauge",
+      "note": "",
+      "weapons": [
+        {
+          "name": "725双管",
+          "category": "霰弹枪"
+        },
+        {
+          "name": "FS-12",
+          "category": "霰弹枪"
+        },
+        {
+          "name": "M1014",
+          "category": "霰弹枪"
+        },
+        {
+          "name": "M870",
+          "category": "霰弹枪"
+        },
+        {
+          "name": "S12K",
+          "category": "霰弹枪"
+        }
+      ]
+    },
+    "37250400003": {
+      "name": "12 Gauge 龙息弹",
+      "caliber": "12 Gauge",
+      "note": "",
+      "weapons": [
+        {
+          "name": "725双管",
+          "category": "霰弹枪"
+        },
+        {
+          "name": "FS-12",
+          "category": "霰弹枪"
+        },
+        {
+          "name": "M1014",
+          "category": "霰弹枪"
+        },
+        {
+          "name": "M870",
+          "category": "霰弹枪"
+        },
+        {
+          "name": "S12K",
+          "category": "霰弹枪"
+        }
+      ]
+    },
+    "37250400002": {
+      "name": "12 Gauge独头 AP-20",
+      "caliber": "12 Gauge",
+      "note": "",
+      "weapons": [
+        {
+          "name": "725双管",
+          "category": "霰弹枪"
+        },
+        {
+          "name": "FS-12",
+          "category": "霰弹枪"
+        },
+        {
+          "name": "M1014",
+          "category": "霰弹枪"
+        },
+        {
+          "name": "M870",
+          "category": "霰弹枪"
+        },
+        {
+          "name": "S12K",
+          "category": "霰弹枪"
+        }
+      ]
+    },
+    "37250300002": {
+      "name": "12 Gauge独头 FTX",
+      "caliber": "12 Gauge",
+      "note": "",
+      "weapons": [
+        {
+          "name": "725双管",
+          "category": "霰弹枪"
+        },
+        {
+          "name": "FS-12",
+          "category": "霰弹枪"
+        },
+        {
+          "name": "M1014",
+          "category": "霰弹枪"
+        },
+        {
+          "name": "M870",
+          "category": "霰弹枪"
+        },
+        {
+          "name": "S12K",
+          "category": "霰弹枪"
+        }
+      ]
+    },
+    "37160400002": {
+      "name": "12.7x55mm PD12双头弹",
+      "caliber": "12.7x55mm",
+      "note": "",
+      "weapons": [
+        {
+          "name": "ASh-12",
+          "category": "步枪"
+        }
+      ]
+    },
+    "37160400001": {
+      "name": "12.7x55mm PS12",
+      "caliber": "12.7x55mm",
+      "note": "",
+      "weapons": [
+        {
+          "name": "ASh-12",
+          "category": "步枪"
+        }
+      ]
+    },
+    "37160300001": {
+      "name": "12.7x55mm PS12A",
+      "caliber": "12.7x55mm",
+      "note": "",
+      "weapons": [
+        {
+          "name": "ASh-12",
+          "category": "步枪"
+        }
+      ]
+    },
+    "37160500001": {
+      "name": "12.7x55mm PS12B",
+      "caliber": "12.7x55mm",
+      "note": "",
+      "weapons": [
+        {
+          "name": "ASh-12",
+          "category": "步枪"
+        }
+      ]
+    },
+    "37260500001": {
+      "name": "4.6x30mm AP SX",
+      "caliber": "4.6x30mm",
+      "note": "",
+      "weapons": [
+        {
+          "name": "MK4",
+          "category": "冲锋枪"
+        },
+        {
+          "name": "MP7",
+          "category": "冲锋枪"
+        }
+      ]
+    },
+    "37260400001": {
+      "name": "4.6x30mm FMJ SX",
+      "caliber": "4.6x30mm",
+      "note": "",
+      "weapons": [
+        {
+          "name": "MK4",
+          "category": "冲锋枪"
+        },
+        {
+          "name": "MP7",
+          "category": "冲锋枪"
+        }
+      ]
+    },
+    "37260300001": {
+      "name": "4.6x30mm Subsonic SX",
+      "caliber": "4.6x30mm",
+      "note": "",
+      "weapons": [
+        {
+          "name": "MK4",
+          "category": "冲锋枪"
+        },
+        {
+          "name": "MP7",
+          "category": "冲锋枪"
+        }
+      ]
+    },
+    "37290400001": {
+      "name": "45-70 Govt FMJ",
+      "caliber": "45-70 Govt",
+      "note": "",
+      "weapons": [
+        {
+          "name": "杠杆式步枪",
+          "category": "精确射手步枪"
+        }
+      ]
+    },
+    "37290500001": {
+      "name": "45-70 Govt FTX",
+      "caliber": "45-70 Govt",
+      "note": "",
+      "weapons": [
+        {
+          "name": "杠杆式步枪",
+          "category": "精确射手步枪"
+        }
+      ]
+    },
+    "37290300001": {
+      "name": "45-70 Govt RN",
+      "caliber": "45-70 Govt",
+      "note": "",
+      "weapons": [
+        {
+          "name": "杠杆式步枪",
+          "category": "精确射手步枪"
+        }
+      ]
+    },
+    "37120500001": {
+      "name": "5.45x39mm BS",
+      "caliber": "5.45x39mm",
+      "note": "",
+      "weapons": [
+        {
+          "name": "AK-12",
+          "category": "步枪"
+        },
+        {
+          "name": "AKS-74U",
+          "category": "步枪"
+        },
+        {
+          "name": "AN94",
+          "category": "步枪"
+        },
+        {
+          "name": "KC17",
+          "category": "步枪"
+        }
+      ]
+    },
+    "37120400001": {
+      "name": "5.45x39mm BT",
+      "caliber": "5.45x39mm",
+      "note": "",
+      "weapons": [
+        {
+          "name": "AK-12",
+          "category": "步枪"
+        },
+        {
+          "name": "AKS-74U",
+          "category": "步枪"
+        },
+        {
+          "name": "AN94",
+          "category": "步枪"
+        },
+        {
+          "name": "KC17",
+          "category": "步枪"
+        }
+      ]
+    },
+    "37120300001": {
+      "name": "5.45x39mm PS",
+      "caliber": "5.45x39mm",
+      "note": "",
+      "weapons": [
+        {
+          "name": "AK-12",
+          "category": "步枪"
+        },
+        {
+          "name": "AKS-74U",
+          "category": "步枪"
+        },
+        {
+          "name": "AN94",
+          "category": "步枪"
+        },
+        {
+          "name": "KC17",
+          "category": "步枪"
+        }
+      ]
+    },
+    "37120400004": {
+      "name": "5.45x39mm SPALL",
+      "caliber": "5.45x39mm",
+      "note": "S12 功能弹（延长护甲维修），按 5.45 口径通用",
+      "weapons": [
+        {
+          "name": "AK-12",
+          "category": "步枪"
+        },
+        {
+          "name": "AKS-74U",
+          "category": "步枪"
+        },
+        {
+          "name": "AN94",
+          "category": "步枪"
+        },
+        {
+          "name": "KC17",
+          "category": "步枪"
+        }
+      ]
+    },
+    "37100400003": {
+      "name": "5.56x45mm CINDER",
+      "caliber": "5.56x45mm",
+      "note": "S12 燃烧弹，按 5.56 口径通用",
+      "weapons": [
+        {
+          "name": "AUG",
+          "category": "步枪"
+        },
+        {
+          "name": "CAR-15",
+          "category": "步枪"
+        },
+        {
+          "name": "K416",
+          "category": "步枪"
+        },
+        {
+          "name": "M16A4",
+          "category": "步枪"
+        },
+        {
+          "name": "M4A1",
+          "category": "步枪"
+        },
+        {
+          "name": "SG552",
+          "category": "步枪"
+        },
+        {
+          "name": "M249",
+          "category": "机枪"
+        },
+        {
+          "name": "Mini-14",
+          "category": "精确射手步枪"
+        }
+      ]
+    },
+    "37100300001": {
+      "name": "5.56x45mm M855",
+      "caliber": "5.56x45mm",
+      "note": "",
+      "weapons": [
+        {
+          "name": "AUG",
+          "category": "步枪"
+        },
+        {
+          "name": "CAR-15",
+          "category": "步枪"
+        },
+        {
+          "name": "K416",
+          "category": "步枪"
+        },
+        {
+          "name": "M16A4",
+          "category": "步枪"
+        },
+        {
+          "name": "M4A1",
+          "category": "步枪"
+        },
+        {
+          "name": "SG552",
+          "category": "步枪"
+        },
+        {
+          "name": "M249",
+          "category": "机枪"
+        },
+        {
+          "name": "Mini-14",
+          "category": "精确射手步枪"
+        }
+      ]
+    },
+    "37100400001": {
+      "name": "5.56x45mm M855A1",
+      "caliber": "5.56x45mm",
+      "note": "",
+      "weapons": [
+        {
+          "name": "AUG",
+          "category": "步枪"
+        },
+        {
+          "name": "CAR-15",
+          "category": "步枪"
+        },
+        {
+          "name": "K416",
+          "category": "步枪"
+        },
+        {
+          "name": "M16A4",
+          "category": "步枪"
+        },
+        {
+          "name": "M4A1",
+          "category": "步枪"
+        },
+        {
+          "name": "SG552",
+          "category": "步枪"
+        },
+        {
+          "name": "M249",
+          "category": "机枪"
+        },
+        {
+          "name": "Mini-14",
+          "category": "精确射手步枪"
+        }
+      ]
+    },
+    "37100500001": {
+      "name": "5.56x45mm M995",
+      "caliber": "5.56x45mm",
+      "note": "",
+      "weapons": [
+        {
+          "name": "AUG",
+          "category": "步枪"
+        },
+        {
+          "name": "CAR-15",
+          "category": "步枪"
+        },
+        {
+          "name": "K416",
+          "category": "步枪"
+        },
+        {
+          "name": "M16A4",
+          "category": "步枪"
+        },
+        {
+          "name": "M4A1",
+          "category": "步枪"
+        },
+        {
+          "name": "SG552",
+          "category": "步枪"
+        },
+        {
+          "name": "M249",
+          "category": "机枪"
+        },
+        {
+          "name": "Mini-14",
+          "category": "精确射手步枪"
+        }
+      ]
+    },
+    "37210300001": {
+      "name": "5.7x28mm L191",
+      "caliber": "5.7x28mm",
+      "note": "",
+      "weapons": [
+        {
+          "name": "AR57",
+          "category": "步枪"
+        },
+        {
+          "name": "P90",
+          "category": "冲锋枪"
+        }
+      ]
+    },
+    "37210500001": {
+      "name": "5.7x28mm SS190",
+      "caliber": "5.7x28mm",
+      "note": "",
+      "weapons": [
+        {
+          "name": "AR57",
+          "category": "步枪"
+        },
+        {
+          "name": "P90",
+          "category": "冲锋枪"
+        }
+      ]
+    },
+    "37210400001": {
+      "name": "5.7x28mm SS193",
+      "caliber": "5.7x28mm",
+      "note": "",
+      "weapons": [
+        {
+          "name": "AR57",
+          "category": "步枪"
+        },
+        {
+          "name": "P90",
+          "category": "冲锋枪"
+        }
+      ]
+    },
+    "37130400001": {
+      "name": "5.8x42mm DBP10",
+      "caliber": "5.8x42mm",
+      "note": "",
+      "weapons": [
+        {
+          "name": "腾龙",
+          "category": "步枪"
+        },
+        {
+          "name": "QBZ95-1",
+          "category": "步枪"
+        },
+        {
+          "name": "QJB201",
+          "category": "机枪"
+        }
+      ]
+    },
+    "37130500001": {
+      "name": "5.8x42mm DVC12",
+      "caliber": "5.8x42mm",
+      "note": "",
+      "weapons": [
+        {
+          "name": "腾龙",
+          "category": "步枪"
+        },
+        {
+          "name": "QBZ95-1",
+          "category": "步枪"
+        },
+        {
+          "name": "QJB201",
+          "category": "机枪"
+        }
+      ]
+    },
+    "37130300001": {
+      "name": "5.8x42mm DVP88",
+      "caliber": "5.8x42mm",
+      "note": "",
+      "weapons": [
+        {
+          "name": "腾龙",
+          "category": "步枪"
+        },
+        {
+          "name": "QBZ95-1",
+          "category": "步枪"
+        },
+        {
+          "name": "QJB201",
+          "category": "机枪"
+        }
+      ]
+    },
+    "37150400001": {
+      "name": "6.8x51mm FMJ",
+      "caliber": "6.8x51mm",
+      "note": "",
+      "weapons": [
+        {
+          "name": "M7",
+          "category": "步枪"
+        },
+        {
+          "name": "RM277",
+          "category": "步枪"
+        },
+        {
+          "name": "M250",
+          "category": "机枪"
+        }
+      ]
+    },
+    "37150500001": {
+      "name": "6.8x51mm Hybrid",
+      "caliber": "6.8x51mm",
+      "note": "",
+      "weapons": [
+        {
+          "name": "M7",
+          "category": "步枪"
+        },
+        {
+          "name": "RM277",
+          "category": "步枪"
+        },
+        {
+          "name": "M250",
+          "category": "机枪"
+        }
+      ]
+    },
+    "37110500001": {
+      "name": "7.62x39mm AP",
+      "caliber": "7.62x39mm",
+      "note": "",
+      "weapons": [
+        {
+          "name": "AKM",
+          "category": "步枪"
+        },
+        {
+          "name": "MK47",
+          "category": "步枪"
+        },
+        {
+          "name": "PTR-32",
+          "category": "步枪"
+        },
+        {
+          "name": "SKS",
+          "category": "精确射手步枪"
+        }
+      ]
+    },
+    "37110400001": {
+      "name": "7.62x39mm BP",
+      "caliber": "7.62x39mm",
+      "note": "",
+      "weapons": [
+        {
+          "name": "AKM",
+          "category": "步枪"
+        },
+        {
+          "name": "MK47",
+          "category": "步枪"
+        },
+        {
+          "name": "PTR-32",
+          "category": "步枪"
+        },
+        {
+          "name": "SKS",
+          "category": "精确射手步枪"
+        }
+      ]
+    },
+    "37110300001": {
+      "name": "7.62x39mm PS",
+      "caliber": "7.62x39mm",
+      "note": "",
+      "weapons": [
+        {
+          "name": "AKM",
+          "category": "步枪"
+        },
+        {
+          "name": "MK47",
+          "category": "步枪"
+        },
+        {
+          "name": "PTR-32",
+          "category": "步枪"
+        },
+        {
+          "name": "SKS",
+          "category": "精确射手步枪"
+        }
+      ]
+    },
+    "37170300001": {
+      "name": "7.62x51mm BPZ",
+      "caliber": "7.62x51mm",
+      "note": "",
+      "weapons": [
+        {
+          "name": "G3",
+          "category": "步枪"
+        },
+        {
+          "name": "MDR",
+          "category": "步枪"
+        },
+        {
+          "name": "SCAR-H",
+          "category": "步枪"
+        },
+        {
+          "name": "M14",
+          "category": "精确射手步枪"
+        },
+        {
+          "name": "PSG-1",
+          "category": "精确射手步枪"
+        },
+        {
+          "name": "SR-25",
+          "category": "精确射手步枪"
+        },
+        {
+          "name": "SR9",
+          "category": "精确射手步枪"
+        },
+        {
+          "name": "M700",
+          "category": "狙击步枪"
+        },
+        {
+          "name": "R93",
+          "category": "狙击步枪"
+        }
+      ]
+    },
+    "37170500001": {
+      "name": "7.62x51mm M62",
+      "caliber": "7.62x51mm",
+      "note": "",
+      "weapons": [
+        {
+          "name": "G3",
+          "category": "步枪"
+        },
+        {
+          "name": "MDR",
+          "category": "步枪"
+        },
+        {
+          "name": "SCAR-H",
+          "category": "步枪"
+        },
+        {
+          "name": "M14",
+          "category": "精确射手步枪"
+        },
+        {
+          "name": "PSG-1",
+          "category": "精确射手步枪"
+        },
+        {
+          "name": "SR-25",
+          "category": "精确射手步枪"
+        },
+        {
+          "name": "SR9",
+          "category": "精确射手步枪"
+        },
+        {
+          "name": "M700",
+          "category": "狙击步枪"
+        },
+        {
+          "name": "R93",
+          "category": "狙击步枪"
+        }
+      ]
+    },
+    "37170400001": {
+      "name": "7.62x51mm M80",
+      "caliber": "7.62x51mm",
+      "note": "",
+      "weapons": [
+        {
+          "name": "G3",
+          "category": "步枪"
+        },
+        {
+          "name": "MDR",
+          "category": "步枪"
+        },
+        {
+          "name": "SCAR-H",
+          "category": "步枪"
+        },
+        {
+          "name": "M14",
+          "category": "精确射手步枪"
+        },
+        {
+          "name": "PSG-1",
+          "category": "精确射手步枪"
+        },
+        {
+          "name": "SR-25",
+          "category": "精确射手步枪"
+        },
+        {
+          "name": "SR9",
+          "category": "精确射手步枪"
+        },
+        {
+          "name": "M700",
+          "category": "狙击步枪"
+        },
+        {
+          "name": "R93",
+          "category": "狙击步枪"
+        }
+      ]
+    },
+    "37180500001": {
+      "name": "7.62x54R BT",
+      "caliber": "7.62x54R",
+      "note": "",
+      "weapons": [
+        {
+          "name": "PKM",
+          "category": "机枪"
+        },
+        {
+          "name": "SVCH",
+          "category": "精确射手步枪"
+        },
+        {
+          "name": "SVD",
+          "category": "精确射手步枪"
+        },
+        {
+          "name": "SV-98",
+          "category": "狙击步枪"
+        }
+      ]
+    },
+    "37180400001": {
+      "name": "7.62x54R LPS",
+      "caliber": "7.62x54R",
+      "note": "",
+      "weapons": [
+        {
+          "name": "PKM",
+          "category": "机枪"
+        },
+        {
+          "name": "SVCH",
+          "category": "精确射手步枪"
+        },
+        {
+          "name": "SVD",
+          "category": "精确射手步枪"
+        },
+        {
+          "name": "SV-98",
+          "category": "狙击步枪"
+        }
+      ]
+    },
+    "37180300001": {
+      "name": "7.62x54R T46M",
+      "caliber": "7.62x54R",
+      "note": "",
+      "weapons": [
+        {
+          "name": "PKM",
+          "category": "机枪"
+        },
+        {
+          "name": "SVCH",
+          "category": "精确射手步枪"
+        },
+        {
+          "name": "SVD",
+          "category": "精确射手步枪"
+        },
+        {
+          "name": "SV-98",
+          "category": "狙击步枪"
+        }
+      ]
+    },
+    "37200500002": {
+      "name": "9x19mm 7N30",
+      "caliber": "9x19mm",
+      "note": "S12 五级穿甲弹，按 9×19 口径通用（含手枪与冲锋枪）",
+      "weapons": [
+        {
+          "name": "野牛",
+          "category": "冲锋枪"
+        },
+        {
+          "name": "勇士",
+          "category": "冲锋枪"
+        },
+        {
+          "name": "MP5",
+          "category": "冲锋枪"
+        },
+        {
+          "name": "QCQ171",
+          "category": "冲锋枪"
+        },
+        {
+          "name": "UZI",
+          "category": "冲锋枪"
+        },
+        {
+          "name": "93R",
+          "category": "手枪"
+        },
+        {
+          "name": "G17",
+          "category": "手枪"
+        },
+        {
+          "name": "G18",
+          "category": "手枪"
+        },
+        {
+          "name": "QSZ92G",
+          "category": "手枪"
+        }
+      ]
+    },
+    "37200300001": {
+      "name": "9x19mm AP6.3",
+      "caliber": "9x19mm",
+      "note": "",
+      "weapons": [
+        {
+          "name": "野牛",
+          "category": "冲锋枪"
+        },
+        {
+          "name": "勇士",
+          "category": "冲锋枪"
+        },
+        {
+          "name": "MP5",
+          "category": "冲锋枪"
+        },
+        {
+          "name": "QCQ171",
+          "category": "冲锋枪"
+        },
+        {
+          "name": "UZI",
+          "category": "冲锋枪"
+        },
+        {
+          "name": "93R",
+          "category": "手枪"
+        },
+        {
+          "name": "G17",
+          "category": "手枪"
+        },
+        {
+          "name": "G18",
+          "category": "手枪"
+        },
+        {
+          "name": "QSZ92G",
+          "category": "手枪"
+        }
+      ]
+    },
+    "37200400001": {
+      "name": "9x19mm PBP",
+      "caliber": "9x19mm",
+      "note": "",
+      "weapons": [
+        {
+          "name": "野牛",
+          "category": "冲锋枪"
+        },
+        {
+          "name": "勇士",
+          "category": "冲锋枪"
+        },
+        {
+          "name": "MP5",
+          "category": "冲锋枪"
+        },
+        {
+          "name": "QCQ171",
+          "category": "冲锋枪"
+        },
+        {
+          "name": "UZI",
+          "category": "冲锋枪"
+        },
+        {
+          "name": "93R",
+          "category": "手枪"
+        },
+        {
+          "name": "G17",
+          "category": "手枪"
+        },
+        {
+          "name": "G18",
+          "category": "手枪"
+        },
+        {
+          "name": "QSZ92G",
+          "category": "手枪"
+        }
+      ]
+    },
+    "37140500001": {
+      "name": "9x39mm BP",
+      "caliber": "9x39mm",
+      "note": "",
+      "weapons": [
+        {
+          "name": "AS Val",
+          "category": "步枪"
+        },
+        {
+          "name": "SR-3M",
+          "category": "冲锋枪"
+        },
+        {
+          "name": "VSS",
+          "category": "精确射手步枪"
+        }
+      ]
+    },
+    "37140300001": {
+      "name": "9x39mm SP5",
+      "caliber": "9x39mm",
+      "note": "",
+      "weapons": [
+        {
+          "name": "AS Val",
+          "category": "步枪"
+        },
+        {
+          "name": "SR-3M",
+          "category": "冲锋枪"
+        },
+        {
+          "name": "VSS",
+          "category": "精确射手步枪"
+        }
+      ]
+    },
+    "37140400001": {
+      "name": "9x39mm SP6",
+      "caliber": "9x39mm",
+      "note": "",
+      "weapons": [
+        {
+          "name": "AS Val",
+          "category": "步枪"
+        },
+        {
+          "name": "SR-3M",
+          "category": "冲锋枪"
+        },
+        {
+          "name": "VSS",
+          "category": "精确射手步枪"
+        }
+      ]
+    },
+    "37270300001": {
+      "name": "玻纤柳叶箭矢",
+      "caliber": "箭矢",
+      "note": "复合弓专用箭矢",
+      "weapons": [
+        {
+          "name": "复合弓",
+          "category": "特殊武器"
+        }
+      ]
+    },
+    "37270400001": {
+      "name": "碳纤维刺骨箭矢",
+      "caliber": "箭矢",
+      "note": "复合弓专用箭矢",
+      "weapons": [
+        {
+          "name": "复合弓",
+          "category": "特殊武器"
+        }
+      ]
+    },
+    "37270500001": {
+      "name": "碳纤维穿甲箭矢",
+      "caliber": "箭矢",
+      "note": "复合弓专用箭矢",
+      "weapons": [
+        {
+          "name": "复合弓",
+          "category": "特殊武器"
+        }
+      ]
+    },
+    "37280400001": {
+      "name": "紫.300BLK",
+      "caliber": ".300 BLK",
+      "note": "MOLIGOD 品质简称（紫档 4 级 .300 BLK 常规弹），适配 .300 BLK 枪械",
+      "weapons": [
+        {
+          "name": "K437",
+          "category": "步枪"
+        },
+        {
+          "name": "MCX LT",
+          "category": "步枪"
+        }
+      ]
+    },
+    "37280300001": {
+      "name": "蓝.300BLK",
+      "caliber": ".300 BLK",
+      "note": "MOLIGOD 品质简称（蓝档 3 级 .300 BLK 常规弹），适配 .300 BLK 枪械",
+      "weapons": [
+        {
+          "name": "K437",
+          "category": "步枪"
+        },
+        {
+          "name": "MCX LT",
+          "category": "步枪"
+        }
+      ]
+    },
+    "37280500001": {
+      "name": "金.300BLK",
+      "caliber": ".300 BLK",
+      "note": "MOLIGOD 品质简称（金档 5 级 .300 BLK 常规弹），适配 .300 BLK 枪械",
+      "weapons": [
+        {
+          "name": "K437",
+          "category": "步枪"
+        },
+        {
+          "name": "MCX LT",
+          "category": "步枪"
+        }
+      ]
+    }
+  }
+}
