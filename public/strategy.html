@@ -60,7 +60,7 @@
       <div id="plan" hidden>
         <div class="guide"><span id="rule"></span><button type="button" id="jump-line">查看分界线 ↓</button><button id="open-help" type="button" aria-expanded="false" aria-controls="metric-help">指标说明</button></div>
         <div id="metric-help" hidden>
-          <div><strong id="metric-title"></strong><span id="metric-text"></span><span id="metric-example"></span></div>
+          <div><strong id="metric-title"></strong><span id="metric-text"></span><span id="metric-example"></span><strong id="metric-values"></strong></div>
           <button type="button" aria-label="关闭指标说明">×</button>
         </div>
         <div class="board-scroll">
@@ -78,7 +78,6 @@
       <summary>榜单指标与买卖提示</summary>
       <dl id="glossary"></dl>
       <p>分界线上方为本轮推荐。卖出榜以价差榜的工作日买价中位数为参考成本，请按你的实际进货价试算。</p>
-      <p>近 56 天内，同一周至少有 3 个非节假日工作日和周六、周日两天的有效价格才计入。周末调休上班的周跳过。每周分别取买价和卖价的中位数。</p>
       <p>买卖信号全天更新。至少连续采样 3 次，最近 2 次都符合价格要求才触发。行情中断超过 5 分钟时暂停信号。</p>
     </details>
   </main>

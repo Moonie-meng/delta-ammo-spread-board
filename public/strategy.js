@@ -22,9 +22,20 @@ const terms = {
   afternoon: ['周末下午预测卖价', '本周六、周日各取 13:00 和 19:00 两个预测均价，四个数等权平均。', '例如周六 500、520，周日 510、530，周末预测卖价就是 515。'],
   spread: ['价差榜净利率', '与价差榜默认近 30 天的净价差率一致，使用本页税率。', '（周末卖价中位数 × 税后比例 − 工作日买价中位数）÷ 工作日买价中位数。'],
   entryRate: ['参考买价收益率', '（周末下午预测卖价 ×（1 − 税率）÷ 参考买价 − 1）× 100%。参考买价取现价和买入上限中较低的一个。', '现价 420、上限 412、预测卖价 500、税率 13%，按 412 买入预计赚 5.58%。需等价格回落到 412。'],
-  margin: ['现价保守收益率', '（保守到手价 ÷ 现价 − 1）× 100%。保守到手价 = 周末下午预测卖价 ×（1 − 税率）× 历史预测折扣系数 × e^(−分钟波动率)。', '现价 420、预测卖价 500、税率 13%，若折扣系数为 90%、分钟波动率为 1%，保守到手约 387.60，预计亏 7.71%。'],
+  margin: ['现价保守收益率', [
+    '现价保守收益率 =（保守到手价 ÷ 现价 − 1）× 100%。',
+    '保守到手价 = 周末下午预测卖价 × 历史预测折扣系数 ×（1 − 税率）× e^(−分钟波动率)。',
+    '历史预测折扣系数用来估计卖价可能比预测低多少。网站用该型号的历史日线逐次回测。实际和预测都按（最低价 + 3 × 最高价）÷ 4 算当天参考价。',
+    '每次用实际参考价 ÷ 预测参考价，把比值从小到大排列，取约四分之一处的值。系数最高取 97%，没有记录时取 90%。',
+    '取值位置 = 记录数 ÷ 4 向下取整再加 1。',
+  ].join('\n'), '例如 8 次比值依次为 80%、85%、90%、94%、96%、98%、100%、105%，取第 3 个 90%。预测卖价 500 就按 450 估算。扣税 13%、分钟波动率 1% 后约到手 387.60，按现价 420 买入预计亏 7.71%。'],
   limit: ['买入上限', '预计税后收益至少 2%，保守估计不低于 −5% 的最高整数买价。', '价格达标后还要通过风险和连续报价检查。'],
-  loss: ['亏损周', '每周模拟工作日 00:00–00:30 买入、周末 15:00–17:00 卖出。该周卖价扣税后低于买价，就算亏 1 周。', '1/8 表示 8 个有效周里亏了 1 周。时段数据不足的日期用日线估算。'],
+  loss: ['亏损周', [
+    '1/8 表示近 56 天有 8 周数据够用，按同一周买入、卖出模拟，扣税后有 1 周亏钱。每周只算一次，持平也计入总周数。',
+    '买价取这周非节假日工作日 00:00–00:30 各天参考价的中位数。卖价取这周六、周日 15:00–17:00 两天参考价的平均值。',
+    '每发净利 = 该周卖价 ×（1 − 税率）− 该周买价。净利小于 0 就记 1 个亏损周。',
+    '至少有 3 个有效买入日，且周六、周日都有价格才算有效周。周末调休上班的周跳过。时段数据不足的日期用日线估算。',
+  ].join('\n'), '例如工作日买价为 380、400、420，取中间的 400。周六卖 440，周日卖 460，平均 450。扣税 13% 到手 391.50，比买价少 8.50，这周算亏损。'],
   cost: ['参考成本', '取价差榜工作日买价中位数。实际盈亏取决于你的持仓成本。', '点击型号可填写自己的买价。'],
   sellNet: ['现卖到手价', '按现价卖出一发，扣除交易税后能拿到的金额。', '现卖到手价 = 现价 ×（1 − 税率）。'],
   sellRate: ['现卖净利率', '按当前价格卖出，扣税后相对参考成本的收益率。', '例如成本 400，现价 500，扣税 13% 后收益率为 8.75%。'],
@@ -52,6 +63,25 @@ function setupTable() {
   help(null);
 }
 
+function showMetricValues(row) {
+  const box = $('#metric-help');
+  const output = $('#metric-values');
+  output.textContent = '';
+  if (!row || box.hidden) return;
+  const { forecast, weeks, projection } = row;
+  if (box.dataset.topic === 'margin' && projection?.afternoon) {
+    const source = forecast.checks
+      ? `日线回测 ${forecast.checks} 次，取第 ${Math.floor(forecast.checks / 4) + 1} 个比值 ${pct(forecast.downside * 100)}，上限 97%`
+      : '暂无回测记录，采用默认值';
+    output.textContent = `${row.name} · ${source}，本次系数 ${pct(projection.cautious / projection.sell * 100)}。折后卖价 ${num(projection.cautious)}。`;
+  }
+  if (box.dataset.topic === 'loss' && weeks.length) {
+    const week = weeks.findLast(w => w.rate < 0) || weeks.at(-1);
+    const result = week.rate < 0 ? '亏损' : week.rate === 0 ? '持平' : '盈利';
+    output.textContent = `${row.name} · ${row.losses}/${weeks.length}。以 ${week.monday} 开始的一周为例，买价 ${num(week.buy)}，卖价 ${num(week.sell)}，扣税 ${board.tax}% 后到手 ${num(week.sell * (1 - board.tax / 100))}，每发${result} ${num(Math.abs(week.profit))}。`;
+  }
+}
+
 function help(key) {
   const box = $('#metric-help');
   const same = box.dataset.topic === key;
@@ -67,6 +97,7 @@ function help(key) {
   $('#metric-title').textContent = title;
   $('#metric-text').textContent = explanation;
   $('#metric-example').textContent = example;
+  showMetricValues(board?.items.find(item => item.id === selected));
   if (key === 'all') {
     const select = document.createElement('select');
     select.setAttribute('aria-label', '选择要解释的指标');
@@ -267,11 +298,13 @@ function liveHtml(row) {
 function showItem(row) {
   const detail = $('#detail');
   detail.hidden = !row;
+  if (!row) showMetricValues(null);
   if (!row) return;
   const quote = $('#quote');
   const entered = selected === row.id && quote && quote.value !== quote.defaultValue ? quote.value : null;
   const focused = quote && document.activeElement === quote;
   selected = row.id;
+  showMetricValues(row);
   const query = new URLSearchParams({ tax: board.tax, item: row.id, side: view });
   history.replaceState(null, '', '/strategy?' + query + location.hash);
   $('#spread-tab').href = '/?' + query;

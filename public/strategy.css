@@ -151,6 +151,8 @@ price-timeline canvas { display: block; width: 100%; height: clamp(225px,24vw,32
 }
 #metric-help:not([hidden]) { display: flex; justify-content: space-between; align-items: flex-start; }
 #metric-help strong { margin-right: 12px; }
+#metric-text, #glossary dd { white-space: pre-line; }
+#metric-values:not(:empty) { display: block; margin-top: 7px; color: #006857; }
 #metric-example { display: block; color: #815228; margin-top: 4px; }
 #metric-example select { max-width: 100%; margin: 4px 0; padding: 7px; border-radius: 6px; border: 1px solid var(--border); }
 #metric-help button { font-size: 21px; line-height: 1; padding: 3px 8px; }
