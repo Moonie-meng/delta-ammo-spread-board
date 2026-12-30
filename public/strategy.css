@@ -174,7 +174,22 @@ price-timeline canvas { display: block; width: 100%; height: clamp(225px,24vw,32
 #method summary { cursor: pointer; color: #a34310; font-weight: 700; }
 #glossary dt { font-weight: 700; margin-top: 14px; }
 #glossary dd { margin: 4px 0 0; color: var(--ink-3); line-height: 1.7; }
-.board-scroll { overflow: auto; max-height: 465px; }
+.board-scroll {
+  overflow: auto scroll;
+  max-height: 465px;
+  scrollbar-gutter: stable;
+  scrollbar-color: #577370 #eeeae1;
+  overscroll-behavior: contain;
+}
+.board-scroll:focus-visible { outline: 2px solid #058370; outline-offset: -2px; }
+.board-scroll::-webkit-scrollbar { width: 17px; height: 15px; }
+.board-scroll::-webkit-scrollbar-track { background: #eeeae1; }
+.board-scroll::-webkit-scrollbar-thumb { background: #577370; border: 3px solid #eeeae1; border-radius: 12px; }
+.rank-footer { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; }
+.rank-controls { display: flex; gap: 6px; padding: 6px 14px; margin-left: auto; }
+.rank-controls button { background: #f3f1eb; border: 1px solid var(--border); color: var(--ink); padding: 8px 12px; border-radius: 6px; font-size: 13px; cursor: pointer; }
+.rank-controls button:hover { background: #dceee8; }
+.rank-controls button:disabled { opacity: .45; cursor: default; }
 #ranks { width: 100%; border-collapse: separate; border-spacing: 0; text-align: right; font-size: 13px; font-variant-numeric: tabular-nums; }
 #ranks th, #ranks td { padding: 13px 8px; border-bottom: 1px solid var(--border); white-space: nowrap; }
 #ranks th { background: #f5f2eb; font-size: 12px; position: sticky; top: 0; z-index: 1; color: var(--ink-3); border-top: 1px solid var(--border); }

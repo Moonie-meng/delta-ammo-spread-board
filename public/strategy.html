@@ -63,14 +63,21 @@
           <div><strong id="metric-title"></strong><span id="metric-text"></span><span id="metric-example"></span><strong id="metric-values"></strong></div>
           <button type="button" aria-label="关闭指标说明">×</button>
         </div>
-        <div class="board-scroll">
+        <div class="board-scroll" tabindex="0" role="region" aria-label="推荐榜，可用方向键或翻页键滚动">
           <table id="ranks" aria-label="子弹推荐榜">
             <thead></thead>
             <tbody id="choices"></tbody>
           </table>
           <p id="empty" hidden></p>
         </div>
-        <div class="board-note" id="board-note"></div>
+        <div class="rank-footer">
+          <div class="board-note" id="board-note"></div>
+          <div class="rank-controls" aria-label="榜内翻页">
+            <button type="button" data-page="top">回榜首</button>
+            <button type="button" data-page="up">↑ 上一页</button>
+            <button type="button" data-page="down">↓ 下一页</button>
+          </div>
+        </div>
       </div>
     </section>
     <article id="detail" aria-label="型号解析" hidden></article>

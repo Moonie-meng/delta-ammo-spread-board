@@ -457,6 +457,22 @@ async function refresh() {
   }
 }
 
+const rankBox = $('.board-scroll');
+function updatePages() {
+  const bottom = rankBox.scrollHeight - rankBox.clientHeight;
+  $('[data-page="top"]').disabled = $('[data-page="up"]').disabled = rankBox.scrollTop <= 0;
+  $('[data-page="down"]').disabled = rankBox.scrollTop >= bottom - 1;
+}
+rankBox.addEventListener('scroll', updatePages, { passive: true });
+new ResizeObserver(updatePages).observe($('#ranks'));
+$('.rank-controls').addEventListener('click', event => {
+  const action = event.target.closest('[data-page]')?.dataset.page;
+  if (!action) return;
+  const step = Math.max(1, rankBox.clientHeight - $('#ranks thead').offsetHeight - 24);
+  if (action === 'top') rankBox.scrollTop = 0;
+  else rankBox.scrollTop += action === 'up' ? -step : step;
+});
+
 $('#choices').addEventListener('click', event => {
   const tr = event.target.closest('tr[data-id]');
   if (!tr) return;

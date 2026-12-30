@@ -276,7 +276,7 @@
     if (!state.selectedId) {
       state.series = null;
       state.chartMeta = null;
-      renderChartPlaceholder('选择一款子弹查看详情', '点击排行榜中的任意型号，即可在这里查看适用枪械与每日最高价、最低价曲线。');
+      renderChartPlaceholder('选择一款子弹查看详情', '点击排行榜中的任意型号，即可在这里查看适用枪械与分时行情。');
       updateSelectionClasses();
       return;
     }
@@ -718,243 +718,10 @@
     renderChartPlaceholder('曲线加载失败', message || '请稍后重试，或重新选择型号。');
   }
 
-  function niceScale(min, max, target = 6) {
-    let lo = min;
-    let hi = max;
-    if (lo === hi) {
-      const pad = Math.max(Math.abs(lo) * 0.05, 1);
-      lo -= pad;
-      hi += pad;
-    }
-    const rough = (hi - lo) / target;
-    const mag = Math.pow(10, Math.floor(Math.log10(Math.max(rough, 1e-9))));
-    const norm = rough / mag;
-    let step = norm <= 1 ? 1 : norm <= 2 ? 2 : norm <= 2.5 ? 2.5 : norm <= 5 ? 5 : 10;
-    step *= mag;
-    let nlo = Math.floor(lo / step) * step;
-    let nhi = Math.ceil(hi / step) * step;
-    let ticks = [];
-    for (let v = nlo; v <= nhi + step * 0.5; v += step) {
-      ticks.push(Number(v.toFixed(10)));
-      if (ticks.length > 14) break;
-    }
-    if (ticks.length > 8) {
-      step *= 2;
-      nlo = Math.floor(lo / step) * step;
-      nhi = Math.ceil(hi / step) * step;
-      ticks = [];
-      for (let v = nlo; v <= nhi + step * 0.5; v += step) ticks.push(Number(v.toFixed(10)));
-    }
-    return { min: nlo, max: nhi, step, ticks };
-  }
-
-  function buildLinePath(ys, xs) {
-    let d = '';
-    let pen = false;
-    for (let i = 0; i < ys.length; i += 1) {
-      const y = ys[i];
-      if (y === null || y === undefined) { pen = false; continue; }
-      d += `${pen ? 'L' : 'M'}${xs[i].toFixed(2)} ${y.toFixed(2)} `;
-      pen = true;
-    }
-    return d.trim();
-  }
-
-  function buildChartSvg(points, labels, item, period) {
-    const n = points.length;
-    const slotW = PLOT.width / n;
-    const xs = points.map((_, i) => PLOT.left + (i + 0.5) * slotW);
-
-    const values = [];
-    for (const p of points) {
-      if (p.high !== null) values.push(p.high);
-      if (p.low !== null) values.push(p.low);
-    }
-    const dataMin = Math.min(...values);
-    const dataMax = Math.max(...values);
-    const scale = niceScale(dataMin, dataMax, 6);
-    const yOf = (v) => PLOT.top + ((scale.max - v) / (scale.max - scale.min)) * PLOT.height;
-
-    const flags = state.strategy.get(item.id)?.flags || [];
-    const enriched = points.map((p, i) => ({
-      ...p,
-      unusual: flags.includes(p.date),
-      x: xs[i],
-      yHigh: p.high !== null ? yOf(p.high) : null,
-      yLow: p.low !== null ? yOf(p.low) : null,
-    }));
-
-    const parts = [];
-    parts.push(`<svg class="chart-svg" id="chart-svg" viewBox="0 0 ${CHART_W} ${CHART_H}" tabindex="0" role="img" aria-label="${escAttr(`${item.name} 的${labels.high}与${labels.low}曲线，${period.start} 至 ${period.end}。可用左右方向键查看每日数据。`)}">`);
-
-    // 周末浅色背景
-    parts.push('<g class="weekend-bands" aria-hidden="true">');
-    for (let i = 0; i < n; i += 1) {
-      if (!points[i].is_weekend) continue;
-      parts.push(`<rect class="weekend-band" x="${(PLOT.left + i * slotW).toFixed(2)}" y="${PLOT.top}" width="${slotW.toFixed(2)}" height="${PLOT.height}"/>`);
-    }
-    // 周末标签（仅在连续周末块足够宽时显示）
-    let i = 0;
-    while (i < n) {
-      if (!points[i].is_weekend) { i += 1; continue; }
-      let j = i;
-      while (j + 1 < n && points[j + 1].is_weekend) j += 1;
-      const w = (j - i + 1) * slotW;
-      if (w >= 32) {
-        parts.push(`<text class="weekend-text" x="${(PLOT.left + (i + j + 1) * 0.5 * slotW).toFixed(2)}" y="${PLOT.top + 14}" text-anchor="middle">周末</text>`);
-      }
-      i = j + 1;
-    }
-    parts.push('</g>');
-
-    // 坐标轴与网格
-    const decimals = scale.step >= 1 ? 0 : scale.step >= 0.1 ? 1 : 2;
-    parts.push('<g class="grid" aria-hidden="true">');
-    parts.push(`<text class="axis-unit" x="${PLOT.left}" y="14">哈夫币 / 发</text>`);
-    for (const tick of scale.ticks) {
-      const y = yOf(tick);
-      parts.push(`<line class="grid-line" x1="${PLOT.left}" y1="${y.toFixed(2)}" x2="${PLOT.left + PLOT.width}" y2="${y.toFixed(2)}"/>`);
-      parts.push(`<text class="axis-text" x="${PLOT.left - 8}" y="${(y + 4).toFixed(2)}" text-anchor="end">${fmtNum(tick, decimals)}</text>`);
-    }
-    const stepIdx = Math.max(1, Math.ceil(n / 6));
-    const labelIdx = [];
-    for (let k = 0; k < n; k += stepIdx) labelIdx.push(k);
-    if (labelIdx[labelIdx.length - 1] !== n - 1) {
-      if (n - 1 - labelIdx[labelIdx.length - 1] < stepIdx * 0.55 && labelIdx.length > 1) labelIdx.pop();
-      labelIdx.push(n - 1);
-    }
-    for (const idx of labelIdx) {
-      parts.push(`<text class="axis-text" x="${xs[idx].toFixed(2)}" y="${PLOT.top + PLOT.height + 22}" text-anchor="middle">${esc(points[idx].date.slice(5))}</text>`);
-    }
-    parts.push('</g>');
-
-    // 曲线与圆点
-    const highPath = buildLinePath(enriched.map((p) => p.yHigh), xs);
-    const lowPath = buildLinePath(enriched.map((p) => p.yLow), xs);
-    const rSolid = slotW >= 16 ? 4.3 : slotW >= 10 ? 3.5 : 2.7;
-    const rHollow = Math.max(1.8, rSolid - 1.3);
-    const hollow = [];
-    const solid = [];
-    for (const p of enriched) {
-      if (p.unusual) {
-        parts.push(`<line class="unusual-day" x1="${p.x}" x2="${p.x}" y1="${PLOT.top}" y2="${PLOT.top + PLOT.height}" stroke="#94519b" stroke-width="1.8" stroke-dasharray="5 4"/>`);
-      }
-      if (p.yHigh !== null) {
-        const isSolid = p.reference != null;
-        const target = isSolid ? solid : hollow;
-        target.push(`<circle class="dot-${isSolid ? 'solid' : 'hollow'} high" cx="${p.x.toFixed(2)}" cy="${p.yHigh.toFixed(2)}" r="${(isSolid ? rSolid : rHollow).toFixed(2)}"/>`);
-      }
-      if (p.yLow !== null) {
-        const isSolid = p.reference != null;
-        const target = isSolid ? solid : hollow;
-        target.push(`<circle class="dot-${isSolid ? 'solid' : 'hollow'} low" cx="${p.x.toFixed(2)}" cy="${p.yLow.toFixed(2)}" r="${(isSolid ? rSolid : rHollow).toFixed(2)}"/>`);
-      }
-    }
-    parts.push('<g class="series" aria-hidden="true">');
-    if (highPath) parts.push(`<path class="series-line high" d="${highPath}"/>`);
-    if (lowPath) parts.push(`<path class="series-line low" d="${lowPath}"/>`);
-    parts.push(hollow.join(''));
-    parts.push(solid.join(''));
-    parts.push('</g>');
-    parts.push('<g id="chart-active-layer" aria-hidden="true"></g>');
-    parts.push('</svg>');
-
-    return { svg: parts.join(''), meta: { points: enriched, xs, slotW, labels, n } };
-  }
-
-  function buildTooltipHtml(p, labels) {
-    const weekend = p.is_weekend;
-    const highName = labels.high === '每日最高价' ? '当日最高价' : `当日${labels.high}`;
-    const lowName = labels.low === '每日最低价' ? '当日最低价' : `当日${labels.low}`;
-    const head = `<div class="tt-head"><span class="tt-date">${esc(p.date)}</span><span class="tt-weekday">${esc(p.weekday)} · ${weekend ? '周末' : '工作日'}${p.is_incomplete_day ? '<span class="tt-warn">未完结</span>' : ''}</span></div>`;
-    const foot = !p.side ? '假期工作日或周末调休，不参与计算'
-      : p.reference == null ? '当日缺少有效数据'
-        : `${p.side === 'sell' ? '卖价' : '买价'}参考 ${fmtNum(p.reference)} · ${p.measured ? (p.windowStep > 1 ? p.windowStep + '分钟均价的中位数' : '时段报价中位数') : '日内区间估算'}`;
-    return `${head}
-      ${p.side === 'sell' && p.windowLow ? `<div class="tt-row"><span class="tt-label">15–17 点采样最低价</span><span class="tt-val">${fmtRawPrice(p.windowLow)}</span></div>` : ''}
-      <div class="tt-row"><span class="tt-label"><i class="tt-dot solid high"></i>${esc(highName)}</span><span class="tt-val">${fmtRawPrice(p.high)}</span></div>
-      <div class="tt-row"><span class="tt-label"><i class="tt-dot solid low"></i>${esc(lowName)}</span><span class="tt-val">${fmtRawPrice(p.low)}</span></div>
-      <div class="tt-foot">${p.unusual ? '异常波动日 · ' : ''}${esc(foot)}</div>`;
-  }
-
-  function positionTooltip(tip, index) {
-    const meta = state.chartMeta;
-    const svg = $('#chart-svg');
-    const wrap = $('#chart-wrap');
-    if (!meta || !svg || !wrap || !tip) return;
-    const p = meta.points[index];
-    const wrapRect = wrap.getBoundingClientRect();
-    const svgRect = svg.getBoundingClientRect();
-    if (svgRect.width <= 0) return;
-    const tw = tip.offsetWidth;
-    const th = tip.offsetHeight;
-    const px = (p.x / CHART_W) * svgRect.width + (svgRect.left - wrapRect.left);
-    const ys = [p.yHigh, p.yLow].filter((v) => v !== null && v !== undefined);
-    const topValue = ys.length ? Math.min(...ys) : PLOT.top;
-    const py = (topValue / CHART_H) * svgRect.height + (svgRect.top - wrapRect.top);
-    let left = px - tw / 2;
-    left = Math.max(6, Math.min(wrapRect.width - tw - 6, left));
-    let top = py - th - 12;
-    if (top < 4) top = Math.min(wrapRect.height - th - 6, py + 18);
-    if (top < 4) top = 4;
-    tip.style.left = `${Math.round(left)}px`;
-    tip.style.top = `${Math.round(top)}px`;
-  }
-
-  function showChartPoint(index) {
-    const meta = state.chartMeta;
-    if (!meta) return;
-    const idx = Math.max(0, Math.min(meta.n - 1, index));
-    state.activeIndex = idx;
-    const p = meta.points[idx];
-    const layer = $('#chart-active-layer');
-    if (layer) {
-      let g = `<line class="active-guide" x1="${p.x.toFixed(2)}" y1="${PLOT.top}" x2="${p.x.toFixed(2)}" y2="${PLOT.top + PLOT.height}"/>`;
-      if (p.yHigh !== null) g += `<circle class="active-ring high" cx="${p.x.toFixed(2)}" cy="${p.yHigh.toFixed(2)}" r="8.5"/>`;
-      if (p.yLow !== null) g += `<circle class="active-ring low" cx="${p.x.toFixed(2)}" cy="${p.yLow.toFixed(2)}" r="8.5"/>`;
-      layer.innerHTML = g;
-    }
-    const tip = $('#chart-tooltip');
-    if (!tip) return;
-    tip.innerHTML = buildTooltipHtml(p, meta.labels);
-    tip.hidden = false;
-    positionTooltip(tip, idx);
-  }
-
-  function hideChartTooltip() {
-    const layer = $('#chart-active-layer');
-    if (layer) layer.innerHTML = '';
-    const tip = $('#chart-tooltip');
-    if (tip) tip.hidden = true;
-    state.activeIndex = null;
-    state.chartPinned = false;
-  }
-
-  function handleChartPointer(event) {
-    const svg = $('#chart-svg');
-    const meta = state.chartMeta;
-    if (!svg || !meta) return;
-    const rect = svg.getBoundingClientRect();
-    if (rect.width <= 0) return;
-    const vbX = ((event.clientX - rect.left) / rect.width) * CHART_W;
-    if (vbX < PLOT.left - 4 || vbX > PLOT.left + PLOT.width + 4) return;
-    const idx = Math.floor((vbX - PLOT.left) / meta.slotW);
-    showChartPoint(idx);
-  }
-
-  function moveChartActive(delta) {
-    const meta = state.chartMeta;
-    if (!meta) return;
-    let idx;
-    if (state.activeIndex === null) idx = delta > 0 ? 0 : meta.n - 1;
-    else idx = Math.max(0, Math.min(meta.n - 1, state.activeIndex + delta));
-    showChartPoint(idx);
-  }
-
   function renderChart() {
     const s = state.series;
     if (!s) {
-      renderChartPlaceholder('选择一款子弹查看详情', '点击排行榜中的任意型号，即可在这里查看适用枪械与每日最高价、最低价曲线。');
+      renderChartPlaceholder('选择一款子弹查看详情', '点击排行榜中的任意型号，即可在这里查看适用枪械与分时行情。');
       return;
     }
     const { item, labels, series: points, period } = s;
@@ -1014,35 +781,6 @@
         : '');
 
     const hasData = points.some((p) => p.high !== null || p.low !== null);
-    let chartBlock;
-    if (!hasData) {
-      state.chartMeta = null;
-      chartBlock = `<div class="chart-empty">
-        <div class="chart-empty-icon" aria-hidden="true">
-          <svg viewBox="0 0 24 24" width="22" height="22" fill="none"><path d="M4 18.5h16M5.5 15.5l4.3-5 3.6 2.7 4.8-6.2" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" opacity=".45"/><path d="M5 6l14 14" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg>
-        </div>
-        <strong>所选区间暂无行情记录</strong>
-        <p>该型号在 ${esc(period.start)} 至 ${esc(period.end)} 没有可用的最高价或最低价，无法绘制曲线；缺失日期不会用 0 填充。</p>
-      </div>`;
-    } else {
-      const built = buildChartSvg(points, labels, item, period);
-      state.chartMeta = built.meta;
-      state.activeIndex = null;
-      chartBlock = `<div class="chart-legend">
-          <span class="legend-item"><i class="legend-line high"></i>${esc(labels.high)}</span>
-          <span class="legend-item"><i class="legend-line low"></i>${esc(labels.low)}</span>
-          <span class="legend-item"><i class="legend-dot solid"></i>实心点为有效日期</span>
-          <span class="legend-item"><i class="legend-dot hollow"></i>空心点为排除日期</span>
-          <span class="legend-item"><i class="legend-band"></i>周末</span>
-          ${built.meta.points.some(p => p.unusual) ? '<span class="legend-item" style="color:#853c8c">紫虚线 · 近 14 天异常波动</span>' : ''}
-        </div>
-        <div class="chart-wrap" id="chart-wrap">
-          ${built.svg}
-          <div class="chart-tooltip" id="chart-tooltip" hidden></div>
-        </div>
-        <p class="chart-hint">悬停或轻触 / 点按曲线，查看日期、星期、当日高低价与参与计算的价格</p>`;
-    }
-
     const w = s.weapons && Array.isArray(s.weapons.groups) ? s.weapons : null;
     let weaponsBlock;
     if (w && w.count > 0) {
@@ -1091,7 +829,7 @@
     const analysis = `<a class="strategy-link" href="/strategy?tax=${taxPctStr}&amp;item=${encodeURIComponent(item.id)}">${esc(verdict)}　查看预测与买入上限 →</a>`;
     const intraday = state.dataset === 'moligod'
       ? `<price-timeline item="${escAttr(item.id)}"></price-timeline>` : '';
-    $('#chart-content').innerHTML = `${head}${analysis}${intraday}${kpis}${warning}${weaponsBlock}${chartBlock}${calcBlock}`;
+    $('#chart-content').innerHTML = `${head}${analysis}${intraday}${kpis}${warning}${weaponsBlock}${calcBlock}`;
   }
 
   // ── 自动更新与口径弹窗 ───────────────────────────────────
@@ -1351,43 +1089,11 @@
 
     // 图表交互（事件委托，图表会随型号重绘）
     const chartContent = $('#chart-content');
-    chartContent.addEventListener('pointermove', (e) => {
-      if (e.pointerType !== 'mouse') return;
-      if (e.target.closest && e.target.closest('#chart-svg')) handleChartPointer(e);
-    });
-    chartContent.addEventListener('pointerdown', (e) => {
-      const svg = e.target.closest && e.target.closest('#chart-svg');
-      if (!svg) return;
-      state.chartPinned = e.pointerType !== 'mouse';
-      handleChartPointer(e);
-    });
-    chartContent.addEventListener('pointerout', (e) => {
-      if (e.pointerType !== 'mouse' || state.chartPinned) return;
-      const to = e.relatedTarget;
-      if (!to || !to.closest || !to.closest('#chart-svg')) hideChartTooltip();
-    });
     chartContent.addEventListener('click', (e) => {
       if (e.target.closest('#btn-back-to-list')) {
         $('#leaderboard').scrollIntoView({ behavior: 'smooth', block: 'start' });
       }
     });
-    chartContent.addEventListener('keydown', (e) => {
-      if (!e.target.closest || !e.target.closest('#chart-wrap')) return;
-      if (e.key === 'ArrowLeft') { e.preventDefault(); moveChartActive(-1); }
-      else if (e.key === 'ArrowRight') { e.preventDefault(); moveChartActive(1); }
-      else if (e.key === 'Escape') { hideChartTooltip(); }
-    });
-    document.addEventListener('pointerdown', (e) => {
-      if (state.chartPinned && !(e.target.closest && e.target.closest('#chart-svg'))) hideChartTooltip();
-    }, true);
-    window.addEventListener('resize', () => {
-      clearTimeout(resizeTimer);
-      resizeTimer = setTimeout(() => {
-        const tip = $('#chart-tooltip');
-        if (state.activeIndex !== null && tip && !tip.hidden) positionTooltip(tip, state.activeIndex);
-      }, 120);
-    });
-
     // 弹窗：打开、关闭、ESC、焦点循环
     $('#btn-open-source').addEventListener('click', openSourceModal);
     document.addEventListener('click', (e) => {
