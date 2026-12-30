@@ -144,3 +144,24 @@ test('完整时段自动替换日线模拟，零散采样不替换；周末观�
   assert.equal(row.weeks.at(-1).predicted, before.weeks.at(-1).predicted);
   db.close();
 });
+
+test('周末只取 15–17 点完整分时，五分钟优先于小时，保留时段低价', () => {
+  const { saveWindows } = require('../server/trading-days');
+  const db = openDatabase(':memory:');
+  try {
+    const start = Date.parse('2026-12-26T15:00:00+08:00');
+    const bars = (step, n) => Array.from({ length: n }, (_, i) => ({
+      ts: start + (i - 1) * step * 60000, avg: i * 10, low: i * 10 - 1,
+    }));
+    const read = () => completedWindows(db, '2026-12-28').get('a').get('2026-12-26');
+    saveWindows(db, 'a', bars(60, 4), 60, start + 7200000);
+    assert.equal(read().median, 15);
+    saveWindows(db, 'a', bars(5, 23), 5, start + 7200000);
+    assert.equal(read().median, 15);
+    saveWindows(db, 'a', bars(5, 26), 5, start + 7200000);
+    saveWindows(db, 'a', bars(60, 4), 60, start + 7200000);
+    assert.equal(read().median, 125);
+    assert.equal(read().low, 9);
+    assert.equal(read().samples, 24);
+  } finally { db.close(); }
+});

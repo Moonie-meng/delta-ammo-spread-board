@@ -66,7 +66,7 @@ function predictAfternoon(dates, model, profile, now) {
 
 // Backfill all items independently of page visits. Batch publication avoids rank changes
 // caused by the order in which providers return items. Retry failures on the next pass.
-function createProfiles(client, gap, now, onChange) {
+function createProfiles(client, gap, now, onChange, save) {
   let timer, running = false, stopped = false, next = 0;
   const data = new Map();
   function refresh(list) {
@@ -74,25 +74,41 @@ function createProfiles(client, gap, now, onChange) {
     running = true;
     const batch = new Map();
     let index = 0;
+    let throttled = false;
+    let fine = false;
     async function step() {
       const item = list[index++];
       try {
-        const payload = await client.fetchHistory(item.name, '1h', 720);
+        const interval = fine ? '5m' : '1h';
+        const payload = await client.fetchHistory(item.name, interval, fine ? 2016 : 720);
+        if (stopped) return;
         const time = now();
-        const points = parseBars(payload.data, time, +time - 721 * HOUR);
-        const profile = hourlyProfile(points, time);
-        if (profile.prices.length >= 72) batch.set(item.item_id, { ...profile, checked: +time });
+        const points = parseBars(payload.data, time, +time - (fine ? 168 : 721) * HOUR);
+        if (!fine) {
+          const profile = hourlyProfile(points, time);
+          if (profile.prices.length >= 72) batch.set(item.item_id, { ...profile, checked: +time });
+        }
+        save?.(item.item_id, points, fine ? 5 : 60, time);
       } catch (err) {
-        if (err.status === 429 || err.statusCode === 429) index = list.length;
+        if (err.status === 429 || err.statusCode === 429) throttled = true;
       }
       if (stopped) return;
-      if (index < list.length) {
+      if (!throttled && index < list.length) {
         timer = setTimeout(step, gap);
         return;
       }
-      for (const [id, profile] of batch) {
-        profile.frozen = data.get(id)?.frozen;
-        data.set(id, profile);
+      if (!fine) {
+        for (const [id, profile] of batch) {
+          profile.frozen = data.get(id)?.frozen;
+          data.set(id, profile);
+        }
+        if (save && !throttled) {
+          onChange();
+          fine = true;
+          index = 0;
+          timer = setTimeout(step, gap);
+          return;
+        }
       }
       running = false;
       next = batch.size === list.length ? forecastSlot(now()) + 6 * HOUR : +now() + HOUR / 6;

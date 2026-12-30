@@ -4,7 +4,7 @@ const { withTransaction } = require('./db');
 const { beijingIso, beijingDate } = require('./time');
 const { weekdayOf } = require('./dates');
 const { buildStrategy } = require('./strategy');
-const { completedWindows, buyDay } = require('./trading-days');
+const { completedWindows, saveWindows, buyDay } = require('./trading-days');
 const { forecastSlot } = require('./six-hour');
 const { createProfiles } = require('./afternoon');
 const { normalizeTax } = require('./leaderboard');
@@ -66,7 +66,8 @@ function createMarket({ db, config, client, logger, now = () => new Date() }) {
   let cache;
   const profiles = client?.fetchHistory ? createProfiles(client, config.moligod.requestGapMs || 400, now, () => {
     cache = null;
-  }) : null;
+    windowDay = null;
+  }, (id, bars, step, time) => saveWindows(db, id, bars, step, time)) : null;
   let windowDay;
   let windows;
   const enabled = Boolean(config.moligod.enabled && config.moligod.quotesEnabled &&

@@ -481,7 +481,7 @@ function getItemSeries(db, params = {}, { now = new Date() } = {}) {
 
 function spreadFields(date, high, low, sample) {
   const price = referencePrice(date, high, low, sample);
-  return { ...price, participates: price.reference === null ? null : price.side };
+  return { ...price, windowLow: sample?.low, windowStep: sample?.step, participates: price.reference === null ? null : price.side };
 }
 
 function getDailyExport(db, params = {}, { now = new Date() } = {}) {

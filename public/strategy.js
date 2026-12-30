@@ -24,7 +24,7 @@ const terms = {
   entryRate: ['参考买价收益率', '按现价和上限中较低的价格买入，按周末下午预测卖价卖出，扣税后的预计收益率。', '例如现价 400、预测卖价 500，扣税 13% 后净赚 35，收益率为 8.75%。'],
   margin: ['现价保守收益率', '按现价买入，卖价下调并考虑近期波动后，扣税还能赚多少。', '例如现价 500，保守到手 450，收益率为 −10%。'],
   limit: ['买入上限', '预计税后收益至少 2%，保守估计不低于 −5% 的最高整数买价。', '价格达标后还要通过风险和连续报价检查。'],
-  loss: ['亏损周', '每周模拟工作日 00:00–00:30 买入、周末 15:00–17:00 卖出。该周卖价扣税后低于买价，就算亏 1 周。', '1/8 表示 8 个有效周里亏了 1 周。时段报价不足时，整周用日线估算。'],
+  loss: ['亏损周', '每周模拟工作日 00:00–00:30 买入、周末 15:00–17:00 卖出。该周卖价扣税后低于买价，就算亏 1 周。', '1/8 表示 8 个有效周里亏了 1 周。时段数据不足的日期用日线估算。'],
   cost: ['参考成本', '取价差榜工作日买价中位数。实际盈亏取决于你的持仓成本。', '点击型号可填写自己的买价。'],
   sellNet: ['现卖到手价', '按现价卖出一发，扣除交易税后能拿到的金额。', '现卖到手价 = 现价 ×（1 − 税率）。'],
   sellRate: ['现卖净利率', '按当前价格卖出，扣税后相对参考成本的收益率。', '例如成本 400，现价 500，扣税 13% 后收益率为 8.75%。'],
@@ -290,7 +290,7 @@ function showItem(row) {
       : `参考买价 ${num(live.entry)}，预计税后收益 ${pct(live.entryRate)}，保守情形 ${pct(live.downside)}。`
     : live.sell ? '当前更适合卖出' : live.buy ? '当前更适合买入' : sell ? live.sellReason : live.buyReason;
   const historyNote = !sell && row.weeks.length
-    ? `<p class="history-note">近 56 天共模拟 ${row.weeks.length} 周，扣税后亏损 ${row.losses} 周。时段采样 ${row.measuredWeeks} 周，日线估算 ${row.weeks.length - row.measuredWeeks} 周。</p>`
+    ? `<p class="history-note">近 56 天共模拟 ${row.weeks.length} 周，扣税后亏损 ${row.losses} 周。分时采样 ${row.measuredWeeks} 周，混合 ${row.mixedWeeks} 周，纯日线估算 ${row.weeks.length - row.measuredWeeks - row.mixedWeeks} 周。</p>`
     : '';
   const summary = sell ? [
     ['现卖到手价', num(live.sellNet)], ['参考成本', num(row.spread?.buy)],

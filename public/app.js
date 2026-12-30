@@ -869,8 +869,9 @@
     const head = `<div class="tt-head"><span class="tt-date">${esc(p.date)}</span><span class="tt-weekday">${esc(p.weekday)} · ${weekend ? '周末' : '工作日'}${p.is_incomplete_day ? '<span class="tt-warn">未完结</span>' : ''}</span></div>`;
     const foot = !p.side ? '假期工作日或周末调休，不参与计算'
       : p.reference == null ? '当日缺少有效数据'
-        : `${p.side === 'sell' ? '卖价' : '买价'}参考 ${fmtNum(p.reference)} · ${p.measured ? '时段报价中位数' : '日内区间估算'}`;
+        : `${p.side === 'sell' ? '卖价' : '买价'}参考 ${fmtNum(p.reference)} · ${p.measured ? (p.windowStep > 1 ? p.windowStep + '分钟均价的中位数' : '时段报价中位数') : '日内区间估算'}`;
     return `${head}
+      ${p.side === 'sell' && p.windowLow ? `<div class="tt-row"><span class="tt-label">15–17 点采样最低价</span><span class="tt-val">${fmtRawPrice(p.windowLow)}</span></div>` : ''}
       <div class="tt-row"><span class="tt-label"><i class="tt-dot solid high"></i>${esc(highName)}</span><span class="tt-val">${fmtRawPrice(p.high)}</span></div>
       <div class="tt-row"><span class="tt-label"><i class="tt-dot solid low"></i>${esc(lowName)}</span><span class="tt-val">${fmtRawPrice(p.low)}</span></div>
       <div class="tt-foot">${p.unusual ? '异常波动日 · ' : ''}${esc(foot)}</div>`;
@@ -1074,7 +1075,7 @@
         <div class="calc-row"><b>A</b><span>${ranked.weekend_days_used} 个周末卖价的中位数 <strong>${fmtNum(ranked.high_mean)}</strong>${taxOn ? '，扣税 ' + taxPctStr + '% 后到手 ' + fmtNum(sell) : ''}</span></div>
         <div class="calc-row"><b>B</b><span>${ranked.weekday_days_used} 个工作日买价的中位数 <strong>${fmtNum(ranked.low_mean)}</strong></span></div>
         <div class="calc-row"><b>Δ</b><span>每发${taxOn ? '净' : ''}价差 ${fmtNum(sell)} − ${fmtNum(ranked.low_mean)} ≈ <strong>${fmtSigned(net)}</strong>（${fmtPct(100 * net / ranked.low_mean)}）</span></div>
-        <p class="calc-foot">${ranked.measured_days ? '每天只用一个价格，优先取工作日 00:00–00:30 或周末 15:00–17:00 的报价中位数。' : '本期时段采样不足，全部用日线估算。'}${ranked.measured_days < ranked.data_days ? '日线估算用全天价差的 25%，工作日从最低价往上加，周末从最高价往下减。' : ''}买卖两组各取一次跨日期中位数。</p>
+        <p class="calc-foot">${ranked.measured_days ? '工作日取 00:00–00:30、周末取 15:00–17:00 的中位数。优先用分钟报价，再用 5 分钟均价，周末还可用两段小时均价。' : '本期时段采样不足，全部用日线估算。'}${ranked.measured_days < ranked.data_days ? '日线估算用全天价差的 25%，工作日从最低价往上加，周末从最高价往下减。' : ''}买卖两组各取一次跨日期中位数。</p>
       </div>`;
     } else {
       calcBlock = `<div class="calc-box">

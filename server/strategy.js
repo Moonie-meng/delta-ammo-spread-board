@@ -63,20 +63,18 @@ function weeklyTrades(days, retention) {
   const weeks = [];
   for (const [monday, { buys, sells }] of groups) {
     if (buys.length < 3 || sells.length !== 2) continue;
-    const sampledBuys = buys.filter(d => d.window);
-    const measured = sampledBuys.length >= 3 && sells.every(d => d.window);
-    const buy = measured ? quantile(sampledBuys.map(d => d.window.median))
-      : quantile(buys.map(d => d.low + 0.25 * d.range));
-    const sell = measured ? quantile(sells.map(d => d.window.median))
-      : quantile(sells.map(d => d.high - 0.25 * d.range));
-    const stressedBuy = measured ? quantile(sampledBuys.map(d => d.window.stress))
-      : quantile(buys.map(d => d.low + 0.35 * d.range));
-    const stressedSell = measured ? quantile(sells.map(d => d.window.stress))
-      : quantile(sells.map(d => d.high - 0.35 * d.range));
+    const sampled = buys.filter(d => d.window);
+    const measured = sampled.length >= 3 && sells.every(d => d.window);
+    const entries = measured ? sampled : buys;
+    const mixed = !measured && [...buys, ...sells].some(d => d.window);
+    const buy = quantile(entries.map(d => d.window?.median ?? d.low + 0.25 * d.range));
+    const sell = quantile(sells.map(d => d.window?.median ?? d.high - 0.25 * d.range));
+    const stressedBuy = quantile(entries.map(d => d.window?.stress ?? d.low + 0.35 * d.range));
+    const stressedSell = quantile(sells.map(d => d.window?.stress ?? d.high - 0.35 * d.range));
     const midpointBuy = quantile(buys.map(d => d.low + d.range / 2));
     const midpointSell = quantile(sells.map(d => d.low + d.range / 2));
     weeks.push({
-      monday, buy, sell, measured, buyDays: measured ? sampledBuys.length : buys.length,
+      monday, buy, sell, measured, mixed, buyDays: entries.length,
       profit: sell * retention - buy,
       rate: (sell * retention / buy - 1) * 100,
       stress: (stressedSell * retention / stressedBuy - 1) * 100,
@@ -121,7 +119,7 @@ function analyze(prices, today, retention, trade, windows = new Map(), currentBu
   if (weeks.length < 4) reasons.push('有效周不足 4 周');
   if (stale) reasons.push('近期行情不完整');
   const result = { weeks, flags, reasons, eligible: false, latest,
-    sampledDays: windows.size, measuredWeeks: weeks.filter(w => w.measured).length };
+    sampledDays: windows.size, mixedWeeks: weeks.filter(w => w.mixed).length, measuredWeeks: weeks.filter(w => w.measured).length };
   if (!weeks.length) return result;
 
   // 逐周向前验证，预测本周时仅使用该周一以前的记录。

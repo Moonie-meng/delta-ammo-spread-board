@@ -1,6 +1,8 @@
 'use strict';
 
 const { addDays, eachDate, weekdayOf } = require('./dates');
+const { beijingIso } = require('./time');
+const { getMeta, setMeta } = require('./db');
 const MINUTE = 60000;
 
 // 国务院办公厅国办发明电〔2025〕7号、〔2026〕10号。
@@ -44,6 +46,34 @@ function quantile(values, p = 0.5) {
   return lower + (sorted[Math.ceil(index)] - lower) * (index % 1);
 }
 
+// Keep historical aggregates separate from live quotes used by trading signals.
+function saveWindows(db, id, bars, step, now) {
+  const days = new Map();
+  for (const bar of bars) {
+    if (bar.ts + step * MINUTE > +now) continue;
+    const local = beijingIso(bar.ts);
+    const date = local.slice(0, 10);
+    const side = tradeSide(date);
+    const minute = Number(local.slice(11, 13)) * 60 + Number(local.slice(14, 16));
+    if (!side || (side === 'buy' ? minute >= 30 : minute < 900 || minute >= 1020)) continue;
+    if (minute % step || (side === 'buy' && step > 30)) continue;
+    if (!days.has(date)) days.set(date, []);
+    days.get(date).push(bar);
+  }
+  const key = 'history-windows/' + id;
+  const saved = JSON.parse(getMeta(db, key) || '{}');
+  for (const [date, rows] of days) {
+    const buy = buyDay(date);
+    if (rows.length * step !== (buy ? 30 : 120) || saved[date]?.step < step) continue;
+    const prices = rows.map(p => p.avg);
+    saved[date] = { median: quantile(prices), stress: quantile(prices, buy ? 0.75 : 0.25),
+      samples: prices.length, low: Math.min(...rows.map(p => p.low)), step };
+  }
+  const cutoff = addDays(beijingIso(now).slice(0, 10), -56);
+  for (const date of Object.keys(saved)) if (date < cutoff) delete saved[date];
+  setMeta(db, key, JSON.stringify(saved));
+}
+
 // Each minute contributes once, even if a provider refreshes multiple times within it.
 function completedWindows(db, today) {
   const result = new Map();
@@ -68,8 +98,16 @@ function completedWindows(db, today) {
       windows.set(date, {
         median: quantile(prices),
         stress: quantile(prices, buyDay(date) ? 0.75 : 0.25),
-        samples: minutes.size,
+        samples: minutes.size, low: Math.min(...prices), step: 1,
       });
+    }
+  }
+  for (const { key, value } of db.prepare("SELECT key, value FROM meta WHERE key LIKE 'history-windows/%'").all()) {
+    const id = key.slice('history-windows/'.length);
+    if (!result.has(id)) result.set(id, new Map());
+    const windows = result.get(id);
+    for (const [date, sample] of Object.entries(JSON.parse(value))) {
+      if (date < today && date >= addDays(today, -56) && !windows.has(date)) windows.set(date, sample);
     }
   }
   return result;
@@ -91,4 +129,4 @@ function referencePrice(date, high, low, sample) {
 }
 
 module.exports = { makeup, holidays, calendarDay, calendarKnown, buyDay, quantile,
-  completedWindows, tradeSide, referencePrice };
+  saveWindows, completedWindows, tradeSide, referencePrice };
